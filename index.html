@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Protótipo local — navegação e CNH</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icone.png">
+    <meta name="theme-color" content="#031838">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        :root {
+            --bg-main: #f3f5f8;
+            --bg-card: #ffffff;
+            --header-bg: #031838;
+            --header-text: #ffffff;
+            --text-primary: #1a202c;
+            --text-secondary: #4a5568;
+            --text-muted: #718096;
+            --primary-blue: #0f4c81;
+            --accent-blue: #155bb5;
+            --card-shadow: 8px 14px 22px -4px rgba(0, 0, 0, 0.24);
+            --font-scale: 1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #0d0e12;
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            font-size: calc(16px * var(--font-scale));
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 430px;
+            background-color: var(--bg-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        /* 3º PASSO: POPUP DE NOTIFICAÇÃO */
+        .notification-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 5000;
+            padding: 24px;
+        }
+
+        .notification-card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 28px 20px 20px 20px;
+            width: 100%;
+            max-width: 320px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .warning-icon-circle {
+            width: 48px;
+            height: 48px;
+            background-color: #ffd600;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            font-weight: 800;
+            color: #000000;
+            margin: -44px auto 14px auto;
+            border: 4px solid #ffffff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .notification-card p {
+            font-size: 0.85rem;
+            color: #2d3748;
+            line-height: 1.4;
+            font-weight: 500;
+            margin-bottom: 12px;
+        }
+
+        .notification-card p.subtext {
+            font-size: 0.82rem;
+            color: #4a5568;
+            margin-bottom: 16px;
+        }
+
+        .notification-buttons {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .btn-notif-outline {
+            flex: 1;
+            border: 1.5px solid #155bb5;
+            background: transparent;
+            color: #155bb5;
+            padding: 8px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.72rem;
+            cursor: pointer;
+        }
+
+        .btn-notif-filled {
+            flex: 1;
+            border: none;
+            background: #155bb5;
+            color: #ffffff;
+            padding: 8px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.72rem;
+            cursor: pointer;
+        }
+
+        .btn-notif-link {
+            background: transparent;
+            border: none;
+            color: #155bb5;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        /* MODAL SEM CONEXÃO */
+        .no-internet-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.62);
+            box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 6200;
+            padding: 24px;
+        }
+
+        .no-internet-overlay.active {
+            display: flex;
+            animation: fadeIn 0.18s ease;
+        }
+
+        .no-internet-card {
+            background: #ffffff;
+            border-radius: 26px;
+            padding: 44px 22px 22px 22px;
+            width: 100%;
+            max-width: 318px;
+            text-align: center;
+            position: relative;
+            box-shadow: 10px 18px 44px rgba(0, 0, 0, 0.48);
+            animation: popIn 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .error-icon-circle {
+            width: 64px;
+            height: 64px;
+            background-color: #e51c1c;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            position: absolute;
+            top: -32px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 8px 18px rgba(229, 28, 28, 0.4);
+        }
+
+        .no-internet-card p {
+            font-size: 0.98rem;
+            color: #1a202c;
+            font-weight: 500;
+            line-height: 1.38;
+            margin-top: 6px;
+            margin-bottom: 22px;
+        }
+
+        .btn-no-internet-ok {
+            width: 100%;
+            border: none;
+            background-color: #1858b8;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(24, 88, 184, 0.25);
+        }
+
+        /* MODAL DE ZOOM COM BLUR */
+        .zoom-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 6000;
+            padding: 12px;
+        }
+
+        .zoom-overlay.active {
+            display: flex;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .zoom-cnh-img {
+            display: block;
+            width: auto;
+            height: auto;
+            max-width: 99vw;
+            max-height: 88vh;
+            object-fit: contain;
+            flex: 0 1 auto;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            background: transparent;
+            opacity: 1;
+            transform: none;
+            transition: none;
+        }
+
+        .zoom-cnh-img.is-qrcode {
+            max-width: 92%;
+            max-height: 520px;
+            background: #ffffff;
+            padding: 18px;
+            border-radius: 14px;
+        }
+
+        .btn-close-zoom {
+            margin-top: 16px;
+            background: #ffffff;
+            color: #0f4c81;
+            border: none;
+            padding: 10px 32px;
+            border-radius: 24px;
+            font-weight: 800;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+        }
+
+        /* CABEÇALHO AZUL MAIOR PARA BAIXO */
+        header {
+            background-color: var(--header-bg);
+            color: var(--header-text);
+            padding: 18px 16px 30px 16px;
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 25;
+            box-shadow: 0 5px 14px rgba(3, 24, 56, 0.3);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+        }
+
+        .back-circle-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            background-color: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            line-height: 1.2;
+        }
+
+        .header-subtitle {
+            font-size: 0.75rem;
+            opacity: 0.9;
+            display: block;
+            margin-top: 2px;
+            font-weight: 400;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+            background: rgba(255, 255, 255, 0.12);
+            user-select: none;
+        }
+
+        /* ÁREA PRINCIPAL: uma única tela visível por vez */
+        main {
+            position: relative;
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            width: 100%;
+            min-height: 0;
+            padding: 16px 16px 22px;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            -webkit-overflow-scrolling: touch;
+            background: var(--bg-main);
+            isolation: isolate;
+        }
+
+        .screen {
+            display: none !important;
+            visibility: hidden !important;
+            width: 100%;
+            background: var(--bg-main);
+            backface-visibility: hidden;
+        }
+
+        .screen.active {
+            display: flex !important;
+            flex: 0 0 auto;
+            flex-direction: column;
+            position: relative;
+            visibility: visible !important;
+            min-height: 100%;
+            z-index: 1;
+        }
+
+        /* Transição original: a nova tela aparece suavemente, sem deslocamento lateral. */
+        .screen.active.screen-fade-in {
+            animation: screenFadeIn 180ms ease-out both;
+        }
+
+        @keyframes screenFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .screen.active.screen-fade-in { animation-duration: 1ms; }
+            .carousel-track, .indicator-dot, .toast { transition-duration: 1ms; }
+        }
+
+        /* Impressão: evita gerar uma versão impressa do protótipo. */
+        @media print {
+            html, body { display: none !important; visibility: hidden !important; }
+        }
+
+        /* Ajustes de toque e áreas seguras para iPhone/iPad e Android. */
+        button, [role="button"] { touch-action: manipulation; }
+        img { -webkit-user-drag: none; user-drag: none; }
+        body, .app-container { min-height: 100vh; min-height: 100dvh; }
+        .app-container {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        header {
+            padding-top: max(14px, env(safe-area-inset-top, 0px));
+        }
+        @media (max-width: 430px) {
+            body { background: var(--bg-main); }
+            .app-container { max-width: none; width: 100%; box-shadow: none; }
+            .icon-btn, .back-circle-btn { min-width: 44px; min-height: 44px; }
+            .menu-card, .action-btn, .btn-no-internet-ok,
+            .btn-close-zoom, .btn-notif-outline, .btn-notif-filled {
+                min-height: 44px;
+            }
+            main { padding-left: max(16px, env(safe-area-inset-left, 0px));
+                   padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+        }
+
+        /* TELA 2: CONDUTOR */
+        .info-box {
+            background-color: var(--bg-card);
+            border-radius: 14px;
+            padding: 18px 16px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 18px;
+        }
+
+        .info-box-header {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            color: var(--text-primary);
+        }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px 16px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-item.full-width {
+            grid-column: span 2;
+        }
+
+        .info-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+        }
+
+        .info-value {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            word-break: break-word;
+        }
+
+        .privacy-toggle {
+            display: inline-flex;
+            align-items: center;
+            background: none;
+            border: none;
+            color: var(--accent-blue);
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            padding-bottom: 20px;
+        }
+
+        .menu-card {
+            background-color: var(--bg-card);
+            border-radius: 14px;
+            padding: 18px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: var(--card-shadow);
+            border: none;
+            cursor: pointer;
+            min-height: 112px;
+        }
+
+        .menu-card svg {
+            margin-bottom: 10px;
+            color: var(--accent-blue);
+        }
+
+        .menu-card span {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+            line-height: 1.25;
+        }
+
+        /* TELA 3: HABILITAÇÃO E CARROSSEL */
+        .vio-helper {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--accent-blue);
+            font-weight: 500;
+            margin-bottom: 12px;
+        }
+
+        .vio-helper strong,
+        .vio-helper u {
+            font-weight: 700;
+            text-decoration: underline;
+        }
+
+        .carousel-viewport {
+            width: 100%;
+            overflow: hidden;
+            background-color: transparent;
+            touch-action: pan-y;
+            user-select: none;
+        }
+
+        .carousel-track {
+            display: flex;
+            transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+            will-change: transform;
+        }
+
+        .carousel-slide {
+            min-width: 100%;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 430px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .cnh-slide-img {
+            width: 100%;
+            height: 420px;
+            object-fit: contain;
+            display: none;
+            background: transparent;
+            box-shadow: none;
+            border-radius: 0;
+        }
+
+        .cnh-slide-img.loaded {
+            display: block;
+        }
+
+        .qrcode-frame-box {
+            width: 100%;
+            height: 420px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+        }
+
+        .qrcode-frame-box.has-frame {
+            width: 290px;
+            height: 310px;
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 6px 10px 20px rgba(0, 0, 0, 0.16);
+        }
+
+        .qrcode-frame-box.has-frame .cnh-slide-img.is-qrcode {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .cnh-slide-fallback {
+            width: 100%;
+            min-height: 320px;
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 16px;
+            text-align: center;
+            color: #4a5568;
+            font-size: 0.8rem;
+            background: #ffffff;
+        }
+
+        .carousel-indicators {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            margin: 12px 0 14px 0;
+        }
+
+        .indicator-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background-color: #cbd5e0;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            transition: width 0.2s ease, background-color 0.2s ease;
+        }
+
+        .indicator-dot.active {
+            width: 24px;
+            background-color: var(--accent-blue);
+        }
+
+        .action-button-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 0 6px 20px 6px;
+        }
+
+        .action-btn {
+            background-color: var(--bg-card);
+            border: none;
+            border-radius: 12px;
+            padding: 15px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: var(--card-shadow);
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--accent-blue);
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+        }
+
+        .action-btn.danger {
+            color: var(--accent-blue);
+        }
+
+        /* TOAST */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background-color: #1a202c;
+            color: #ffffff;
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 8000;
+            max-width: 90%;
+            text-align: center;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* TELA INICIAL: imagem de referência integral, com áreas clicáveis */
+        .app-container:has(#screen-dashboard.active) > header { display: none; }
+        .app-container:has(#screen-dashboard.active) > main {
+            padding: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        #screen-dashboard.active {
+            display: block !important;
+            flex: 0 0 auto;
+            min-height: 0;
+        }
+        .dashboard-reference {
+            width: 100%;
+            position: relative;
+            line-height: 0;
+        }
+        .dashboard-reference-image {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        .dashboard-hotspot {
+            position: absolute;
+            display: block;
+            border: 0;
+            padding: 0;
+            margin: 0;
+            background: transparent;
+            cursor: pointer;
+            z-index: 2;
+            border-radius: 12px;
+        }
+        .dashboard-hotspot:focus-visible {
+            outline: 3px solid #ffffff;
+            outline-offset: -4px;
+        }
+        .hotspot-menu { left: 4%; top: 1.4%; width: 11%; height: 5.2%; }
+        .hotspot-notifications { left: 73%; top: 1.4%; width: 9%; height: 5.2%; }
+        .hotspot-profile { left: 84%; top: 1%; width: 13%; height: 5.8%; }
+        .hotspot-condutor { left: 3%; top: 10.1%; width: 94%; height: 14.5%; }
+        .hotspot-veiculos { left: 3%; top: 26.8%; width: 94%; height: 14.5%; }
+        .hotspot-infracoes { left: 3%; top: 43.2%; width: 94%; height: 14.5%; }
+        .hotspot-educacao { left: 3%; top: 59.5%; width: 94%; height: 14.5%; }
+
+
+        /* Cabeçalho e espaçamento da aba Condutor */
+        header {
+            padding: max(14px, env(safe-area-inset-top, 0px)) 16px 18px;
+        }
+
+        #screen-condutor {
+            gap: 0;
+        }
+
+        #screen-condutor .info-box {
+            padding: 20px 18px;
+            margin-bottom: 16px;
+            /* Sombra discreta para integrar visualmente o bloco com a imagem abaixo. */
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.09);
+        }
+
+        #screen-condutor .menu-grid {
+            gap: 14px;
+            padding-bottom: 24px;
+        }
+
+        /* Imagem enviada: ocupa somente a área do antigo menu de opções. */
+        #screen-condutor .condutor-options-image {
+            position: relative;
+            display: block;
+            width: 100%;
+            aspect-ratio: 1169 / 800;
+            padding: 0;
+            margin: 0 0 24px;
+            overflow: hidden;
+            /* Recorta a borda cinza que já existe na imagem para os cartões
+               visíveis chegarem às mesmas laterais do quadro de informações. */
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #screen-condutor .condutor-options-image img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.085);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #screen-condutor .condutor-option-hotspot {
+            position: absolute;
+            display: block;
+            padding: 0;
+            border: 0;
+            border-radius: 18px;
+            background: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* O primeiro cartão da imagem é a entrada para a tela da CNH. */
+        #screen-condutor .condutor-option-hotspot.cnh-entry {
+            left: 2.5%;
+            top: 1.5%;
+            width: 46.5%;
+            height: 43.5%;
+        }
+
+        #screen-condutor .condutor-option-hotspot:focus-visible {
+            outline: 3px solid var(--accent-blue);
+            outline-offset: -4px;
+        }
+
+        #screen-condutor .menu-card {
+            min-height: 126px;
+        }
+
+        /* Habilitação: documentos maiores, sem distorcer nem cortar */
+        #screen-cnh {
+            padding-bottom: 24px;
+        }
+
+        #screen-cnh .vio-helper {
+            margin: 0 0 14px;
+            padding: 0 4px;
+        }
+
+        #screen-cnh .carousel-slide {
+            min-height: clamp(470px, 130vw, 560px);
+        }
+
+        #screen-cnh .cnh-slide-img {
+            width: 100%;
+            height: clamp(470px, 130vw, 560px);
+            object-fit: contain;
+            object-position: center;
+            opacity: 1;
+            transform: none;
+            transition: none;
+        }
+
+        #screen-cnh .qrcode-frame-box {
+            height: clamp(470px, 130vw, 560px);
+        }
+
+        #screen-cnh .qrcode-frame-box.has-frame {
+            width: min(86%, 330px);
+            height: min(86vw, 390px);
+        }
+
+        #screen-cnh .carousel-indicators {
+            margin: 14px 0 18px;
+            flex: 0 0 auto;
+        }
+
+        #screen-cnh .action-button-list {
+            padding-bottom: 28px;
+            gap: 12px;
+        }
+
+        #screen-cnh .action-btn {
+            min-height: 62px;
+            font-size: 1rem;
+        }
+
+        @media (max-width: 360px) {
+            #screen-condutor .info-box {
+                padding: 16px 14px;
+            }
+            #screen-condutor .grid-2col {
+                gap: 12px 10px;
+            }
+            #screen-cnh .carousel-slide,
+            #screen-cnh .cnh-slide-img,
+            #screen-cnh .qrcode-frame-box {
+                min-height: 460px;
+                height: 460px;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 3º PASSO: POPUP DE NOTIFICAÇÃO -->
+    <div id="notificationModal" class="notification-overlay">
+        <div class="notification-card">
+            <div class="warning-icon-circle">!</div>
+            <p>A CNH do Brasil utiliza notificações para informar sobre eventos importantes relacionados à sua CNH, seus veículos e infrações de trânsito.</p>
+            <p class="subtext">Deseja abrir as configurações do aplicativo para habilitar as notificações?</p>
+            <div class="notification-buttons">
+                <button class="btn-notif-outline" onclick="closeNotification()">AGORA NÃO</button>
+                <button class="btn-notif-filled" onclick="closeNotification()">SIM</button>
+            </div>
+            <button class="btn-notif-link" onclick="closeNotification()">NÃO PERGUNTAR NOVAMENTE</button>
+        </div>
+    </div>
+
+    <!-- MODAL SEM CONEXÃO -->
+    <div id="noInternetModal" class="no-internet-overlay" onclick="handleNoInternetBackdropClick(event)">
+        <div class="no-internet-card" role="dialog" aria-modal="true" aria-label="Sem conexão com a internet">
+            <div class="error-icon-circle" aria-hidden="true">
+                <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
+                    <line x1="5" y1="5" x2="19" y2="19"/>
+                    <line x1="19" y1="5" x2="5" y2="19"/>
+                </svg>
+            </div>
+            <p>Parece que você está sem conexão com a internet. Verifique sua conexão e tente novamente.</p>
+            <button class="btn-no-internet-ok" onclick="closeNoInternetModal()">OK</button>
+        </div>
+    </div>
+
+    <!-- MODAL DE ZOOM COM BLUR -->
+    <div id="zoomModal" class="zoom-overlay" onclick="closeZoomModal()">
+        <img id="zoom-img" src="" alt="CNH ampliada" class="zoom-cnh-img" onclick="event.stopPropagation()">
+        <button class="btn-close-zoom" onclick="closeZoomModal()">FECHAR</button>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div class="app-container" role="region" aria-label="Demonstração visual não oficial de interface de trânsito">
+
+        <!-- CABEÇALHO -->
+        <header role="banner">
+            <div class="header-left">
+                <button id="btn-back" class="back-circle-btn" onclick="navigateBack()" aria-label="Voltar para a página anterior">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <button id="btn-menu" class="icon-btn" aria-label="Menu Principal" onclick="openNoInternetModal()">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div>
+                    <h1 id="header-title" class="header-title">LUCAS</h1>
+                    <span id="header-subtitle" class="header-subtitle" style="display: none;"></span>
+                </div>
+            </div>
+
+            <div id="header-right" class="header-right">
+                <button id="btn-notif" class="icon-btn" aria-label="Notificações: 1 não lida" style="position: relative;" onclick="openNoInternetModal()">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.08-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C8.64 5.36 7 7.92 7 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+                    <span style="position: absolute; top: 5px; right: 5px; background: #e53e3e; color: #ffffff; border-radius: 50%; width: 15px; height: 15px; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center;">1</span>
+                </button>
+                <div class="user-avatar" id="avatar-btn" aria-label="Perfil de Lucas" onclick="openNoInternetModal()">L</div>
+            </div>
+        </header>
+
+        <main id="main-content" role="main">
+
+            <!-- TELA 1: DASHBOARD -->
+            <section id="screen-dashboard" class="screen active" aria-hidden="false" aria-label="Painel Principal">
+                <div class="dashboard-reference">
+                    <img src="inicio-exato-ajustado.webp" alt="Tela inicial de referência" class="dashboard-reference-image">
+                    <button class="dashboard-hotspot hotspot-menu" onclick="openNoInternetModal()" aria-label="Abrir menu"></button>
+                    <button class="dashboard-hotspot hotspot-notifications" onclick="openNoInternetModal()" aria-label="Notificações"></button>
+                    <button class="dashboard-hotspot hotspot-profile" onclick="openNoInternetModal()" aria-label="Perfil"></button>
+                    <button class="dashboard-hotspot hotspot-condutor" onclick="navigateTo('condutor')" aria-label="Condutor: gerenciar habilitação"></button>
+                    <button class="dashboard-hotspot hotspot-veiculos" onclick="openNoInternetModal()" aria-label="Veículos"></button>
+                    <button class="dashboard-hotspot hotspot-infracoes" onclick="openNoInternetModal()" aria-label="Infrações"></button>
+                    <button class="dashboard-hotspot hotspot-educacao" onclick="openNoInternetModal()" aria-label="Educação"></button>
+                </div>
+            </section>
+
+            <!-- TELA 2: VISÃO DO CONDUTOR -->
+            <section id="screen-condutor" class="screen" aria-hidden="true" aria-label="Informações do Condutor">
+                <div class="info-box">
+                    <h2 class="info-box-header">Informações do Condutor</h2>
+                    <div class="grid-2col">
+                        <div class="info-item full-width">
+                            <span class="info-label">Nome</span>
+                            <span class="info-value" id="disp-nome"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">CPF</span>
+                            <span class="info-value" id="disp-cpf"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Sexo</span>
+                            <span class="info-value" id="disp-sexo"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Categoria</span>
+                            <span class="info-value" id="disp-cat"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">UF de Emissão</span>
+                            <span class="info-value" id="disp-uf"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Data de Validade</span>
+                            <span class="info-value" id="disp-val"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Data de Emissão</span>
+                            <span class="info-value" id="disp-emissao"></span>
+                        </div>
+                        <div class="info-item full-width">
+                            <span class="info-label">Número de Segurança CNH</span>
+                            <div class="info-value" style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                                <span id="disp-sec"></span>
+                                <button class="privacy-toggle" onclick="togglePrivacy()" aria-label="Ocultar ou mostrar número de segurança">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="condutor-options-image" role="group" aria-label="Opções de serviços">
+                    <img src="data:image/webp;base64,UklGRlBSAABXRUJQVlA4WAoAAAAgAAAAkQQAHwMASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggYlAAANDkAZ0BKpIEIAM+bTaXSSQitKEiEyiakA2JZ278GZmr6yzG/Edn/HPez9F/ZP776uXG/Wp7r+3eXf9kuqLz3/Sfs76hvlv6v/2f7z7SP7n+v3uL/Qv/m/zP7//QB/Rv7P+zX+o9qP9dPcP/gP+f6gv6X/lf3D92P+/f+z/R+47+4f6j/1/6D/bfIH/U/8f/+fbL/5X//9xr91///7h39T/4f///6Xu9/9f90v+h8qH9X/5X7pf/P5J/2m///+09wD//+3j0w/XD+6f2b9bfCb/Ff3T+/f7fxN/Sf4z+2/tj7B+fPr6/w/Q/+S/bz8//e/3F+LH8T/tftm9LflH/j/332BfyT+gf5z81P7hw0m+/77/eeoL7x/Z/+F/ffyk+Gv5X/uf4z1Q+yf/a9wH+c/2v/k/4D3J/4PhF/j/+p7Af9A/wH/y/0/u2/2//y/135v+4P6n/+H+y+BH+hf37/v+u3////r8IP3m/////+GcNWyRcsnobJFyyehskXLJ6GyRcsnobJFyyehskXLJ6GyRcsnnFbWFHOoc3xffEOb4vviHN8Xz8njy8Hfy/lKMs++qUDOOdQ5vi++Ic3vPS6vSsVr70DPk/w77jNki5ZPQ2SLlk9DYy7ediu9kb9sgy4mtHCj1mYrX3/WZitff2X8/jNHS5X6JXySAIPHCj1mYrX3/WZitSYEfmrDaxmyRcsnobJFyyehskXEPl8Yq8YJD/PHCj1mYrX3/WZitffycj3PcE/Un1BH6zMVr7/rMxWvv+szFZhMiJlAH/+P1mYrX3/WZitff9ZmK4N+poPHCj1mYrX3/WZitfgDng1bfmhskXLJ6GyRcsnobJFukTrvtNEjfnjhR6zMVr7/rMxWvwBzwatvzQ2SLlk7CpOdiYPEGYrX3/WZztChskXLJ6GpU9IyDHpmyRcsnoawpxlBCH/QfrMxWvs6luGdAMlGy7BAOoGZ5Gdk9DZIuk/Aitff9ZmInZzI6i5ezTkjIeQIFzBBFllRcsnobJGJrsZGGf9ZmK15oMODMAEusSeqXyyIUdP/o14C/G3m4f7jxWBngo9ZmK2JnZ4PHCj1mW+apnI8I4Z3LXbStjTnNvcZfv+szFbEy7GRhn/WZiteeNqU3lX6UY4K0oKAgYmTw5lDgArboAcpymXxmyRdJ+BFa+/6zLvsbL7J97Da6ZZSTygY6mXw+P+vDRps791fi0Eug8cKPWc0G+zzweOFHrME+tthZneAihrZmHjedFIysvckSzQMYuakUXLJ6GyfSYQEHjhR6bOkGWE0P5QqUdCi5hsRQsBZsbQVojnJ29JpJB44UeuElxgkP88cKPWaCrb8lIzMVr7/rhMPzQ2SLllBjT+G9ms9q7pTIpgN0HjhR6zmg32eeDxwo9ZmK19/1mYrX3/eYkB8ZskXLJ6Rmozf9ZmK1+8IA//x+szFa+0aN9EiTxIwPf4MVRuwc9sCJROo4v+szFa/CViGfizwVpgWfHvL5UJG6hDaSKnsns8T37YP9f7FU7dzFcgkPPr9MaQOIYVhtEgUkUjLFb4WFqjypK88qI5eTXaQX5QouAisiELZqMjBrn9Sg7gc2NWIyCVWVWFGoG+zzweOFHrMGQ+wuxM2sgxMIyb1sMu+FamRav0wDh0KCOodrzwBB44UeuEw/M+U37pg4CrDfRyGsp74X7l+PQqloHE2mOPmAvoWNbjzL1XKRb1Ja2Nj8I+EEvr7SyrYtpJY5/VivlzOPsvqRJsFNtEnhtIhcWURAI6IoBk5CTKavlX0zgDx4DmfSL2lE+6x2NXml73u4O9Bamt0d5V8n5INfHVe8goMjK0v4Spn5gXwobJFyz1PBKlOQkAC0LdOY+0LBTN0/6zMVr94gUZXXt8aVsLABNFlkIkKUAWJcAIpDK54GdZR/ZUUc/GWFUqzVPFH6ZB5BQAYycRRsT5iKdi5ReYxj3QCfXDf2+JyGWBSHPBq2/NDZIuWT0NtdAo9ZmK1+8QKMspzlWPG3F98RJJffqlAe8bUDfZ54PHCj1mYrX3/WZitff95iQHxmyRcsnobJFyyehskYmuxkYZ/1mYrX3/WZitff9ZmLR8wgIPHCj1mYrX3/WZitfhKmfmBfChskXLJ6GyRcsnobJGJuzweOFHrMxWvv+szFa+/7y73wknl0TAUeszFa+/6zMVr7/rMNht+UsKSFJG1mFyyehskXLJ6GyRcsnXIYnbSXHt7H5ZqMWt4u5gNKzmKBR6zMVr7/rMxWvv9pleaS+/D4dOywFqbdJPtdF0dmguxBQuWT0Nki5ZPQ2SLlkcibW9FLQy19day6jxlP2DA5Q8JUu57TAORBLnmDjdVaf4S3255g43VWn+Et9ueYON1Vp/hLdo9w/Kuf02WgoAXUDOVaVsXINaIndbMjfbBxuqtP8Jb7c8wcbqrT/CW+3PMHG6q0/wlvtzwXIW0FrhA5Hlzi7lrDbsj5HkkV3TZerZ2p8X3xDm+L74hzfF9Ux5tXoxbPZuXQ0nFD0Kz76pQM451Dm+L74hzeqeFU+6mK1+KtpRln31SgZxzqHN8X3xDm2nzL52UoGcc6hzfF98Q5vi++Ic3wpQ2LBVt4g90ZZ99UoGcc6hzfF98Q5vfSdFbFi5k2PxUS1C0Bc746b8TKrKIcWz8mfezSbw6Bdc++n3s0m8OgXXPvp97NJvDoF7WY/EMzxlYFHqZEQaIbj8BEMDhR6zMVr7/rMxWvv98X6jXbosTMCfCXxffEOb4vviHN8X3xDm+L6C0jKPTS0P8+M9myRcsnobJFyyehskXJ5qRaEUzlg2T0Nki5ZPQ2SLlk9DZSwZFBI+xz/XstGZzcn544UeszFa+/6zMVr8JWIZ/1mYrX3/WZitff9ZmLR4+3DA4UeszFa+/6zMVr7/rM52hQ2SLlk9CKGwucO7rXnpd8PeEN1yV9/1mYrXvXxi5XGCQ/zxwo9ZmK19/1mYrX4A6FpyehskXIqF3fvyc4uD8EnRFMQeNhNEgZufaAKvIAg8cKPVltYuVxgkP88cKPWZb3Xo5kb0mg3cjY56OFHrMxXBv1NB44UesUuKHNhAdg2cb/5EwMMy7G9JVul7fAHEXLJ6Gx/vH6CEP+g/WZitff65lZbCU1Hw+0/wgmfiDxwo9ZnO0KGyRcsnmi4RSfXvnUJD2NcFRvdS2ojjIqMfJKLHUWlsF1BWjhR6zJoiP6sFNab8vjNki0s9v0ofPdINmgtoN0gHTj1X8+nfZ6GyRcsno1EZ7Nki5ZPMpcbQHVn9s2sppHR7au7aNlMXj9iQeOFHrMmiI/qwU1pvy+M2SLSodyGHBKbpaWpmWGwnnl6q8KX0qzKQKfnvE6ICgRMVr7/rhMPzQ2SLlk9D4RQl8ZskXLGEqSHg1bfmhskXLJz4ETY+gE0lUB/2JNr3RtMPYb3l2FWvL4zZIuXe/kuXxmyRcsnobJFyyehsf7x+ghD/oP1mYrX3/bCUOFHrMxWv3iBRlk6GdANjxWLMMhuqyF0EJUrNRrTcvh3ctK2mLAk/PNwjaAhG0Qy3s34Hh3TmQIJ9uZ7jD8BuYSlA59bZ3QCNzqQLVIihJB8BY04GJ/NEV1L8fMu/L4vPQcby2nng7xHc5idCQBZ14YolDqxnQAwKrXpsyqoS5jDZmU8x5OgN+9s4V6MREE+EGcZSD8KnaGyfSYQEHeMXGodzfXF+a979fKiC01eujHBhWGqgAcf624AHOuzKQeWEfhwA0GtlJ9biwKBIXH3xufd0i9GHmCD/j/Y3HDOZtEhGA3gN/Yy6Qe1y9zNct69EKiZcZVKPI4gPCrxmu2RdqCJL8UQVgatm2zD+ruWQKlE5PLjvM3hc7iy+EvQ7aZeaXYTg6c+IMjdFB8KP5H8cAiIvSV60WUti2e+JIbJDCuM2qm0WA7Im49J9ols/+o1DpWyP80WrKYpFXfC20RTivm77mOP3U3bS2XHiFNiZTSUw7oKpmzheUskswkfyJTLGCoOm/eWuKLllBjXCV2ZkG0EeuSwIcLX39V2tLG+zzwaIkrjOqzMnF+WzaSjZA6P+z6A5EXWFJThhiO00dyvywNkBvMKn2CCacpg6CFwUbNPw43Z+A4UmGuaD6h+yYsve+dVxYh2EcTogs8S/7/GRAARBdTUidYPC7ULc1sxQ3Itfsi0lwDrEfJ7Xq8f8w2uVmVz0JiMPeZVWxRq5st/Ni9ucRf/ae2P5ON7Hh7/JPfByGooH/LKmjH8R3mYkUylpbosm0CsPz5YzwKx/XL9+27iMb7c6WeNer6ghElXMzMAQQLH8WZtGGf9ZmK7Bb5xQ2Bb49rWZyzOn9y+JINyZMHwIk1Wh6wtR6ezStkviIlQogBC8Lw4hvT6zCz8otDaMxqPaHcdsDyo0dqv6wy9d9/K++0sWOSE+s9vA3KAUG6HyLNFtVnhdYopXdnE5vHSJngzhK0l3aM4puiUde1+2gGFb75FDg/j/1ZbWLlcYJD/PHCj1mYrX3/WZitfgDoWnJ5pH0Wvm/cuA9KjoIY0A2qcOsrMHspNyPpOaWAh6Bv+1QlPl6QmAEFJz9HlCmlAxBKnWi3WaYmGOjlDUgB6GH4JyPBTWm/L4zZIuWT0Nki5ZPQ2ngZdmYrZgK7mJJL79r0WIAWVitbwvZk/6WQ8ZskXLJ6GyRcsnobJF0n4EVr7/rMxWvv+szFa+/6strFyuMCso5Nv/WZitff9ZmK19/1mYnVUNlIyNbw2YrX3/WZitff9ZmK195lxckN+TQmKMrC2fYFZKyehskXLJ6GyRcsnoaXGlxkpsM831rNTBQf1hbcO6zMVr7/rMxWvv+szFVuzgsTVMAmFTjiAFMRJCZCPRj/ZVeI/j66kEt9ueYON1Vp/hLfbnmDjdVaf4S3255g43VWn+D38F+mxZhygNpVCiCF462hPGbYCvuXpe99Gwz/hLfbnmDjdVaf4S3255g43VWn+Et9ueYON1Vp+iLx/O88rTioimKLsqAI6V06iwOddouAycMoyz76pQM451Dm+L74hze/dgRQKRmpnFPTFpsSwdWztT4vviHN8X3xDm+L74XcK2+a1sy+MmDtwzjnUOb4vviHN8X3xDm+J6JdZNaaeiv+1BHtyX51XYa5IUOqku3JrELWzZqcO50GjinTtIRALW/BzWIWtmzU4dzoNHFOnaQiAWt+DmsQtbNmpw7oIlVnYAP7/uxAAAGZJAGJm8f7G1XrOmK2YsdVGqpskPCoFS2LZCZ9q2c+UeJmdA5FohZjw5ZN2jxliig9eUFOlQALDnsBx6MR66+MMDYGcQTXSqRLDCEIhWNgwI8qB2UILDBE+3QADXa+mHSKIXCIAKV9qoqmCSn4ZvRPdvfpdErWpX6DrYyrothpRYAgg6wHXn4mTRNenQZQ7WVwJ5iN3bqIIMguO2jFgOSi/RXkeYLJIkYAAldWAdGdDxBqgAABSjOvoFT5y705Qjv5Rn+yJqJDxFKNFIYEERKHUoRlm2II6UQIgh0YM/rt+RITdG5xsb5fKY120FLgGmZ1F96wBugAGe2/Lx7wzEAa+Fm/kQLFCAmiTP8ml5qwAEvjF99cFj5qJ/+HtbH4dY0ANAlroRhexMkBiQ/nGIw0R4V2Me0am+09JuGlEsotv2umddB1FOlLFWxjwdty697YmuCdBb+nEuIOFAqWVWrCzcLrUBVtofqC3vGCL7g/bj/gpVnBnBoE/waPuBZMYfndsBeYIpz2XcX4EjX5uTcMPnl2Ok7gXYVze0kPBajVJeR58JqNL2jmRA4lm91fz7ApsC6+mDoYc+pAMe+6KUd7gKLzY8k+cBzH2pnaIrnOkCR4OymROx78ZvXAzNgAMVK9n2W+SG4/lHHMcMiRQpJOnWwi9QS+GaIepZ/uf6vtC+3WBKADFiV3kbp+OPb2i0YqtsIpHuNsZya+O4C0qdqItOGl8RVzNb0hFHSJvRY8gO+npa0lS8FFyoxsVQxYjL2i09iY3ap1bfI/2V6KjaNpD55CW18dfz3wmhP5FmmnlowXsWZDAihbT69D0naVVWDTPXwws300W5LxXpyNnm8PIeyajtlB97mcp/FNRxHHfoCw57Rp+hRQUoYJ3fecB7jJ9K5Vgh/62F3JDfiMgiF68Rv9PABjwRiuBXMnHv9nhHXfhgmWYCMoLqWJhRcguWImjIK47SZaAl526VZwZwZ/bNiSjTaSYq+H2D0ZfavU0FqyNkOVUAJO+BjGE5M/3tccd/sIPJekq3n0D08QsvAsz1Md9ugxZ4TvSnQ2xP3y6fuov89INrzjsl9SXUCTTg4MnKLMKLntbKUSU0KyhjR1gQe7AauclagiRBbBOYLDsJH+7cRpFRRdNg/9iNKKoCacYsy+e1YvYZjxGf3AJp7fVtvpp9heKlYBsy5eH8G1h2aTYeoW91DZiNB45vmtdWKwAAbANKsTJWMdtVu2qbvDSqXmBSDgm3hCFhVQ5wGQd3c62FQHvdSD9tCXiLMPpiMuBI5/FmcUN7hJht+N76zXituokWDvT0guuqNRPwstwtKJNKC+8KhnWbAsjrFIIY6LYoRe1UMQDBQhQzR58Rl96qqByN3B1eRVd612J1sMejXSJHk+6c04a2IvResubrBqVgw9f/WQrB+LB5Z+eGK9fIAPHGot+xECnMaYMu+QsgLoGfBPwjYsQFh9K7qR9oKfCMEl0vB/U0NfyCvqUTe4AY0TOKGPvH2mtPnWURdTJ7QEvOqZYtAhZoG2A5vJyAJzrWsD6Zwem7rToeqOvfw8ESwmzcqfON2pGQ4XP7XwZUy0aVN3IlcL9tviZV3X4igc8sNthN6cq0ZUXbkB6qZ0y5xF+6Qb0Eh1WA+4ArsS+coNed38Ii3kte7IayQxMD/nRzJfFstQ8rYjE5zVAoW2oR1XvG3Uf8RY9cP5J8Om3fNO7gTYyrdrfZpwBn1Iv4LgnXEX5uzIuqKSHx8gU7LfE6nu3uASe5V6h7UAyroKoxTQbSAzK72BzdyyYm82O8wq1s/npYlobL9PEQ9QvvSDJdWVpGxtcqZdAAAt3AR6YNRuknvdkX7bDraYXWkShq5WuHqkxuCsWs0H5b4aojxIuuAI8ZsvdFN6lPn+NNiAPH+JuEzq/DejLtLXAxRL93bcZNl9WATPgce219U49DwXRywKFoQU6XXuWCuMrnmALSmHRm700tMAid4qcUOmiwPQQgy5A8EwOBt0fa/evpkLCAHH3vjfDGkAOhbvqTGDNq8p5AZFbBn/xas/jLwl2FEDYcBUYz4gdk4GsXeNPjKHPmjazilSq4lUTQqHQP+uHxTGW4HnTWXFYPRnlbOQQ2ZAAQ4BHMiRN7cKW3FwWZ8hAKtTyBS5HbGcVjtJRmDgTPfTnNc9Nt2EWCcFuRBJzwILGFa0HSRB1iOeYVX94vg+MtQQGAgK1wY2a7+9JgjQnXRGrkBtE6169aLznQvPthIy8ifeoEnhH48Asy6Bu3rL3nV/5SmFpEbOg8mIsqeANF8KSrgkR9iu/ZrWWYReDx5ciDO4F7FpcRjKfw5R9Jdytm6umkuJ6mO8OR9fVTgLM0k0BQN5sRHNNtbGzbF/1uXzgNzy51ePzptC3/tJnFAL0RCmLqbIFBLNlhulY4CHEagTjzaLwO6fkMAAAABcAANgA8YaC8Wc4plTaXKP5w+1YUgXXl0nmIutQKpL85PCW945qi4cvoq5QvLwkfzywSzYJbVbWq2yubG6UjVqaI404ly3S174kE5hS1Lwoy/3RC70QLXi7jxxAAAUwAASTif1ZlBLgZyBpZGqy1R1VtHneSxjJgmtyxF1TJ7l81No99Q0sno6xwH7DlrvSFGZB9tutX7fTMuBXNogPfZ1avZKxiIZsr2JCQ8gAncrhhrlUxji4o4Y5AJX6Qj6YBee3wlvwPSDbHciUuCAQOXn9AqUWqYUzI6UwZo6tSbb6VNb0BngIfsFr9d4sp+R5a7L/9lUan4F/SMnOsuRHUYQL1VAcIdnMR6VUoM15Iewq5y3ALt3EA1HTWPy293Y43iaSqFJgmj4FvmKH676IVMvFpKK8IRjh59HrxODlfgRs9jBCbkFfEosA5fYz9Rbuui9bRJjY9V09azMzoL79SOn9wqun5Mqr7tlzMhLI9C9LTJHGBmIF9DvEd15533cFw/7s3dw7P+rpmMhhbiYztr8K26PJ/YppqaaZx0obEaTIw9kMEpY+7gYxQfvgmxd8Zq2G+q6OmE+7cv5awZRdBzkE8QIfJD7Ewal3Uz78z/p9UapQniuwmN8O6LWV2C7qYlWAH3hNNtXOEK/rGGvZyu61Y4/zgZMC8GrJ98lsOLxGYaZkD7gMiIdK68LlrpT1b8S1OXJHcui2SBbzhy+WWbzjX2K7tg1lQsKBMzGXlJILal/w+qZ6sclZs/IQVSDgQjOjmw7D40XtPmjXqVugJXGa5fjw+tN8zP+e+CpT1/hjwwkGFKGPDYoOSyh6/H5T5QpZ9yEG5JcqTjSfJuRun3o/2D9YFHSC6EP/S7FbMRGiYqLsjTSP94doTo5dQXkEF8gOSX1PPCnh1Egl97baTUHTEdu1Wq/m6WwxVeGz/Nw0/McbJAYndUHwxieMF361GGVKzLgSyPpBRDOzE/U4ab1gnXBjmZefEj1n4O0tAYhGJdZlLlBoHe88CkHyDW8EhDnnVNWBZMmJYD5Vt2ayK8jW748dMwIEYadUktUFxsnT0C34UmYCyN+GRdJHIchEKYbvROWXL6HT9eID+nxJnkxt40IO/csP5/DQEhpRd+eW0899mkhd+AGWNzWHSoN0irmHuQ32hRurBluyjGrM5PdRHgyCLTgCY/igOCK5Ct33NeN9nBhrlg4SbgvcEjr2PF3omIaFZzilDtNXGEpBsOBAgNTkdb1onqQR0p3ZGZIvEMUO6gZitzNRctVdWNNtc+PyaQDqR9Je7Vx++QBuNcL+0KisY1Yi85dHVVKt8OCsuS1b/gSYejM8DxYPcCkRATouv+abKipQEiT/igyEuGb/fq9HN9czS1e9uciAEtTJk/99Xyv6bP+IYjqHHvokQOLCGm9LAKlIMXSXOp7JkzaUCO4zVQz6WJ9jou8Bk715ZgBtfaIQ8yG22cknULSPTFZ2zj8+ZV/91BC4fcFfbZ2SMyhoUUSV7XZBxySCuIPMyb+JpwxM9M1ES2SqzaknZLUuR7GR9tk/xGXBeOozq0bszPJ8ED4VqoBMO13a54NXLJPZVFUQxMBijzeJIlej6IgK+nwE9IjGHTVnHcIYFXiIpBpvqq1hIj++MkrkTW8m8qIXFlWYr3d4ceVNoe6yb93OdNdXb8uD2LLz7HNut7hibP393tKHl1DQg0vF/rHTKzeowvekRF3EwXPXd1v/4OayBW1lNWjzfo6yTFKKbCdhcU+QVUNPoOYVNqA+CLOWXF/6X95QqpA2VS0Ah9Iwox7YbtGZp3I2qLfUvlHfgRF0PpGE5HXab16gQbpyhOH90jWbVPvPdQWnL26LKV5xxQQqq4kkhTEYXGBDaGnKEbeE0Za0h58FyOwUOiXSFMvNaP4HvN31NINpD3iRwjfnNVKHEqDC/6jjd0f8U504FHi9imjVrUNGNsxZdrsUX7az5OJN+V+S64933V6+BC6S3GV7Li7uHH4+9j6PLnz8p/dce4D3OzNXosUASUPfRNrX/JilyLnawZsOs/lQMl79I5ifQz4jQFEJGQKEjr+FObxerbqKpaYcTZbQHnZn6C4yE+nu1bf3n6mnwxkKCW4AHBEsqljTy0auxczDrgvD+0I5tH0IgD0eEXKr8b1M1JxvALTsJXUd5DDLtSQ+TEuEgopsVXm0lYbm54SVq9VG0EZ3QelnCkEF8TZjXE/qzJ/EbN+98+uUrN9eoNGZroMnQtwFUdis8OG7VYWDvtbI/RLAB0wVqfAGRok6iOTiMjfF8T1Tf3XwiXhJhUrj23/8dZST5nqrPXcWW18Yui5u3mfm8aattJTxlD0zM83IPMuckRH4RiY1odu/AwXlojKzC5KsqOVKtxQ0r1BUr2z8LMwv1JhJbmZ3yLAUY96O/1Xz0w0A8j+Qw4zjLpdYCPvBMNwLGrDoQf4vMQ9/XQzj5LdrVwv+eq5KuLgsXlC2969B6rBZJN3v114GOzYBqEsUMNwCD5qtgIVesWcYDOkFiOelS2ndOt+Z7Ad8tLBojjCCn1/jDm1Yxgtl7N2+njF2BfgOHxN1HjLE/Z0gfDv7sAW2oSTDkCmH8CTO4jY1BAPhdWh5XTivcnmSNUSnS47Pe5AzYk07NGz88UHZOx6YZRpZVEDkz7y1vy3n+kQ0PuHK/9h1GyMI5Qvs5I9n90K5ejDWE0vCIDNdnGWPYrZLr37wPVBb+N6dY3wJJr0ebu2xVbZ6MSQBYKB38ZwabJopipgzowvCxYU13mQ0DvzQBlwcFcAy7FhlZ2yZVByBEWVfBd0PWGxpLEeNBgKG0mF8inDTBd39llScDSbhBwN6I6tk37q6pY8+FC1s5BQlapQJNEAdt+C+mR+3xi6ZACo7rbuTt8fz2ypnzLy20V/zw9HHfycKuIPrGOZx63DlZGmZwHUnGQ92h8O4G9SLpGwo5kBj+JaLL/6zcSpXx6m+JOw95C3OQ9mYOcDlbCwqcyu0W5l/EdY8ruRyU2J08G54hDFfZDXeV8pBWqPMM4y5d37WlfoAL/VBnXjBLjonA0Z1f7ERgKEhbmDthYqtOTZY9bVMVdOWikqdJSKGRH8HMhCaCs4n9klRXsgvq/cMYRbXJjlgtYphENuLdCbW/iuTQjQ5vO4+qluIbt5Bv4F4QbZTEbxYxPRP2eH4C+fX7Mb3a17xjzC0uU9uowv8TlYvAgf0Jc8D6vRL0fEVn6j0WeLJawxidLBVKDP8mL6dsIJAvagfBXJbnFANtu54C8MTeLKOgHK0oOPtQL5QK7MbHMsO5xTtxD1PNCdcdpJo57FAlMWnoPeX6+dK9dH4Z46sgRX7FwAIn6QJI739E4BJNCZwdroa76hTBefHlACkNS8bA18FK62fb22Q758U+KE0Djm8jM7/uojNr+ImDlSKTWiK3gDNGHyVjnCJftlpBzyQ5FGVnpSfVy9DWSucGm84gC61C5m6voPYY8Quk6m2q6bITUaLWSEcyvBL+TyRfcA2JbkIUSmmwPT0zZzH3HKSoFEctRv/P6LgSqmnHcEOuOrQs1US26DGDsBxzhPlds+reqrdSR1um9mGUHnyZ12FuastdVoC4YDpMb2IiBbxUCTFqSXiRklH3Xm2lp5V/VSADMmlvX3W6ZiBdCu7joqHRme8yQKjzXHSbK6+H8GWUWMF0dv2s4MP7ZIM+P95A21z+v9AIrfrzqapxh75EhqoDkPK4AkymrolxmZBMRqM2+npyIcwxn6hPi9QwVjUajWzs+WOC4fi/dc5R6UCo+9KRTJz+mmN78J/NpYW9M15cJ+5HUVXHkNyym79hugic4gavS1tmseaGCeWGDjKyfNbY9MHae+ZJfo0IUi1wlhEbRk2WTPUNH3KEZrIneyzuWOItEBx9v6LLoZzQe4WdVsLTkcqG/x48Fp3R7qGvj32hdPAeZcqrfScNfKdY+E/+HHBO/dF2U5cOG7vAsdVNYKKb70s6sOxDHJ11fqsK6g6TjcBtN8cEVmMtfl1rH0wlAmlq6hAzGQ9M8Z9VR4wGdgs5zJ6NNNZpy1cGcJ+YxQ3WXcvYFntaVdQlejMM1Eh/nns2I/+N/+r+dzmxziN+21hMZeQJatSzIHgy3u4a/9K1BfW3yXlfi4djrFt1b3sjVZrXrzjwkFFQz82+q+SlIIWLt86IwhO3q6TM2rqZjUGc56myrh0Mqzjlwvhf1MjTv2GcxoSXrYE16Ij1yF5DCt6QZs7s4Yz/H0NFB1YPBYoOehxtDuVm3D5SPgwcgUs8mdq+AyxCIQ7eMUau645JUbQ4IQ9FtJGVWxVsfucbPumixQr2wwHKHwAmSQ48nCDNWoCYxpwNNE4ACyauv4cOo781KcEe88+4i5BX45atF6SsS24b7eaxYHjYnsNwdSFoVaiQwhaF7ukiTs3xfttoi9CAoPx2CtkISLGsSrsgHRHQqRGr45mDgk0qPPCYuIc9ibCVMhXOOlBP62ezGa9pFK3EoxiTmW7CW0Y9FwQCReBA2vgCJzxQAHxW9hpg1wl8i7bzPPtRksAgTpKUqMsLEZ1hKQpjsbqAxDBBTfrRggwDw2OtX0rCegaqTR37QkECy/POIHRbmQAgzRttGcdI9OtKqyVOp1rTPgkhHGZTddyFiClJEsR15oAFe0mfNz0cMD/G9wWE0K/KFQljhMMERCHs/nJqiZWVK4y2Hgp6ukcQ21O5VgLZ5wDXxT3hRIdPME/V6VYpq+S6Pec8hkzWOcwgxXqA6Mlvqa3hDtgKN05CPb/N7JaA3Rs5l+HPBpTJ+rpJaLwlXFNlRd9/xiSJDmgrIaHxRUnRKFiwKVsWtHhoxR9L7bkoDsIS5B8e8iFRSnsaNkcXrGjYaobaW/zB8Q35va8wdNv+pS1noDLCaC6TPR953FDq/9phSLzSoEVKe0AUR9SqmN96HwVGmDXSWu0jNflqmhTuy9D7zdjzmbb037rufJywinWDSEa0yRvv/kmFY6RZ8TuClwB1YUipIapz+C3Z15Jvpv3KQTv3h6DYLuhFIdQqTv0S/MZl1+7U2AKpoXyy72NHFQ0aU8ycOwKkURyGf/mrjfWeP9hHFTHAVElZprbbasi0ybPdvagn9ZNoKljhrNHVVgoVHbeHT9PNfy5pR3TcYCIs36HDLKDWpMjrEYFX44bk0WLQlNZV5U/XbQ5uTV+qKbA9OIDoI9whwUAs/SEfG/3bpxsfQu8ouTreP+wm08YzQ3kyT9Sn3JRkTibzV9TmZkf0acorpR9yeBE19KwLKsDavMRUvHPHcf9YPmfRE0DopKq6hjkKsiDWJIEHOhLRxZhWvFRx8K9T/exAIQXmkRVVBTRLQxjN/CfoE9rsr244Xs+oEbAVlpV+mQdlN5rP87ol26ic8qbSrQ9tw6IhZIyjzvur9sbH/ZLNzIYPt8oVGYMK48/aSAAABoAAAAAAAAAABOwAAS4AAIMASFigwQBVbVgUBckwN9IobppR3UisnCkgWb4v7SkusAKyBNzblzRTawEz2KfqFhzr4qyA3vwGx2Ze0jgjhjeI75DUz2Vtn722lFQJeiTd0AvXcIM5QqyO8JpavRLCQYQIi/edxYPYDYBgoBRC8q2m31PQTcHVV4giF/Hg0ZmQ4wRSC8uZWOYjuOfcK8ZUp+gfNa9i5eebRm1XWHVb0QMMQld8sLX+WzKbNgRqHgXAFO3eqLZS8vscABHHIzp4Fh44FPpVSE+ImdQULEaEcAFNacAuR0gzQcrkfqwY7myqaw08INFHSCXlh/ZD8h+OsPOc7jB/UYwIY/H8KPQsGlBsJvFmdYmJiwFBNBgAAAAAAADQwVweQ6Nj5huhuJcjy8zZwADvPSuX63xjzvrRfgIR8FsscLxVDbku3ET0AcgtN5LOcnmhH7M7We/I1Xg5zV9hSXAjV5znf60DI9CtJmqbWj9lOAT1cU1mEbg5AMwdRTkoDcaMATsdoq9j2nxMivku0hSGQaAP3Wanl5PW6Xxx7hyJu/mR2uAD2F4A0g1YVSGEZLgS7ciVs5FHEs6s6b7dUGhVX9REc8ObavnhkSLwLhQn6xuQX8OXT2IeVFnxdLUIG3NFLZSLcS0zMQR3ZZHs5sNEKkzC4THMYGf617KhDGV1AbDeLDfVLOdnythvKMH4yvAAAJ7hN0np6iCckPz8DR5tbkg8AS00chQupfN/iXSlUIFHb6jwIOBWAg97CsSYSsiBRGVlmj1gT2QhvtAoPjiXK4s03yvihqz2pBz0Iu3q0l9J+vBITrk4AOj/P/sWDTATlCD7R2BgjRfJi2c5QmS8QIY2QCAFbldr8fTaBg9EyfpySjNIIDdlONlWz0zhSAjGR9sZNRMbTODFnt209mwjrj2fjuCfbaqk4vRv5s1dvvcr60jeLa9K57dbc22yajAFDutehX+r3IQHv+6rmVTMyUHzEsnw745CChxJuQo1OBDkXNGuwT0DFSvx7+oz0KkkL4FJI4i/R2B6jmQgB35KA46ACXxPXM6Se1qOzGjKIRSjAtxhfWA8Htq+UuhyUzHYLuNDd7Q3dkrXibR3S36Sxd7SXWQ4ElTHc1y33ROS3gEpYKbKeYvaT0PgMNUeRxbN/TT8kW4Ay5wTgJRdA58JSnowc766MAAvD27eTriXWYGJ49/f88Wl3o0yOiyhfnBgDrd1tmt0jzo5YZYrSiOGxOw/AnWAq7VExg7Z4KMnA8cXeVgS9KowUC4ULWyhS+tNyL2V0UWzuFRpQhjCnynDWZmqcM6oWohOAM9Qi+DVDj2um6Bpd9SklW8a/t2ge7AAzVC0KMQj4tI430rDVneCuyn3veCAy9qF6SbUuxsJkneThybvqLbySLvSuJGZmDUyWOLi0bGy94AHOxHx/Nyt+OnPG0rgT3ic8dZpWuv3IVv6d8t/1SCXiEOLEaZvrOlNnnfedgMQ7wmmZ38+GezCLhOlmJw12hcNSvTdr8wFYsK2iBwgUMe+s0sELD/2ito+wTOs5WzcIf1GukS/AEptQXZ0aw8hi/iWbx+MS/GTn5fYVZMBAH48M8sUjZnGHmqF/9p5glS2c3g1tNY4XSbrCx/Fyh0nK1DPO3yD2xugVpo+iah0y0Mv8QZmG1QOVNwlExZv2f/4oBlplCLJ2q2XMjbEnkTI7uV6CMDPMj/G2HrYvurCSOVu9Y5ZfDCi0LqZqYXWzv++GcTEgvGZl7uZzgBHFkRqbzWos6cSJfHTkjkvnremwpaU1D5mjlG5aqUG9bFbkbQ7fQHnozLojoHOrn8c6lW2zNgxbvEC3wuIz5J3h8DYBvLozyObtpM8AGjs3kEBRbddRYPbkMT7kDPQuhGJMAjADvI06jZMxYrepmP+Eughn5C1NoACePw7nJNgRiWsQeBUNu9zP24hIkt5gzQqchRsVaVtVXjlnzlHBOQcwgYkNIhMvHwKUvrBPsSZz9gfOqYeWW+nY0jRVPIw94T8a0dCPsAdryAuSXmFTKynmZqSGup+9UX+PdINpSrW/sYoTMAhsjmtJSUWw41cuziU+YLDFKVW4KAuJzFLphNL1QtS/4S+090M5MqrUxUIch6980eg2jsU/lxC3hGCmgWLkBCpaz/DXcCXUpqVSsSnDzNMcWYNGT2ijF65dMSytvyFQoRyRcrEMrFCH2zGHbp5Q5sjODnLhGptcsYOH45vE+l+6AB+z0Yw+aZfb5IJ5D9DOo1oOFi61y8xj2gFEyknbdrgnAN3pz+AMcoeGLCTU0S1yNdjVOKU5/9iGVK20axovHMRdi6CNiSZ89Mf8zSJKtu964GVUjZy6loQRyaoXX0Wh5OTuKpry7mZMuSzsR38665DHBj1cC4pkBg8v3grDRqdqGQPeGQ+LDmS3IIzPxbJ+KSvFBx7ZPpKOzhXWKL+8P6PvDfjVozMn66BSrwz2v6lXwhDMU9HggRlHI3UN3FAJTU92gLuGJ20HQG8QoAAf0Stm+9EEkaaUCZ6WUtDHar4kktErc0WoKKOy4TpG31EwvCwAPdAmxavetylFAseLTAIg3xM/hhfbUtS36P2tcj/SQ762yqX174xSAkIMcYRyA8DUhdfb+WFghxnwbseuqPqOXydOpmnG8GNmroGsS43pdpPFL3msNk+yZRP+bz8EjDabteanKGK+a9+ATf8YTAKlZCMzXQaEhiGPkVlDjnqyZH7tWSgrUAjpFSKDj0vXBN8WriPiznB/RPYBlWm7vfQVRRorXDeJvHreJefLL7S+axzN+OGzS7v/n41sfK92aEDkjKQ0Aod56jdjrixV2gppS8nOypljQ6sPYc+O9wr3IPtK8hDtcpvRniV8Owdgazeq5FT37R7TZt15MjKAOOz6HMHQMId1Nk+RDHI9a3wc1/JJ5eFzNNZ/ctOyIxt1B6YSxf0OGDz+Pi5a6IAAAAABRjhX5ntQJEkfcuwqrUssOreOz6hXWbCOfJyGkxDgpN+/j28zO+cG/m/g7PEZ4zTRbp9C+cPG8ccLSTk8EAnT/VXMjGBih9h16ic/hPT5TMkfZGIHsRconRCP1I1ld9QoUvlm8KOKuR3wgpMmB2UeGqOJ9FMp6DODUD4GI3ztBtFsdpr6CQAwRYr42NOCngUJ3pxVGTGnYaS7GjintVe++7/nfxJiDSDE0w7YMWhDhiXqoJeN3643hyAAAAAABXb1LBOhKnPGpwnRMsRWEs2SHqiK4sHo2Arx9+aQrW60kS/+Rk6BdrAMJ3mumub+prc8dTK6fROElRNoZH+9aJL/d+bBIW0TaUESK9DzFWLapNmj06nppspWxd06e7IrkV7FNiSgWolnmfCS8vOI3nK611DTuVDd2G98/juxB31ihsyrlLZ6UOxO8hPmqmuDiTVUoueBoTR9TJX601zzKj9Bqb3MmwiSmOJwwVl39vuvB5uep2S8QGNtnaoWM4v/GmafCCfLqusc2E1sm27lQn/+FIoPP4xbGQR6GeCvBsFpbLmACgbyRecNMM5QJCvxzJ75HKYkqUGDbZ7G5XMDwJunwMeflpiuRYbQFOC72xPt4rPYDnoosnpwsvoDTpMAXFvCCUXV5TSiGqZtkW9EpxRsqj5lPquF/3C+d5H5XxzL/+8Hao5H3Nbxv9+KPkjG8y/GxoOy9KFarNCewhg36rn0LVx6csE9pD69Bt5VzUry7Sszh9O/I5TElSgwbi4roP21k6zp+2Eq/SunzR1jHLo4YWIm7x+1bGu557HZxBpN5Aquyo5DhMLi2zjufKoVy4YbCh8rrKTjPIDsFTRuN+yGNTOLV2zDWGr2X94EqrOuONOGoradbFNZ4gQF6aI+FMAeNV0ztKbl2RtJFSMZyKRye2jfTmKHag7VfhTPx9Y95eUFehYo3pwmAYTwkq9hLjRwSYEmNDOjXoaixuE49mfg9wUI8DMbeoje0WLR8ylvpFuXfZAj0UHe7FPWUfks4/gpNI2R9iO85pJUJ9eTXZRWlE25bJFB0IRJTGlBecG+ViPGiwSvWNzORQblseMxggJIlH22Qkzf2tLojOUW1YnxvFRwz0ppgUsGwe1SgWC101WRN+6+kcpwtYarBVnpkFARdrZgFCZNCIqamB3773xShWRVxWGM70+cyKOsi3VuVCadpJQGBp3KsWfv8XHG7+DXIK/6eYUL1bfTVap64p1dBkvW4lz2sNNPTSDNlJyjY/ohqFnF1AYH2PcP0aCvGDppABfi0CFD8Gn4thh654idrx8e2W3vPNoosHspqgYHr4jzFJ0rGAaLfRPvEOPu2SIBhkNfTdlf5t+AYcshhFGU7c+eBUB9NAfHDIr8ypCfGQk+vhyDvpFnhtjT8Pgr/0vfP0Fg5gmSer8s6XZw+Q/8EdHsSdf6fSbccz3b8Yqc2CYLu5m0dw1hcjluYZLnLPeLu2fHDGM9lCTZwZxydhc/swKZXjK1i3xpd5Rk8q+uBjtqs2PE+/JgibZ/JKRmqpcQ2bzzPXBxnGB4yDSFFe+QNwUYfwtl5DGtDkGSo6YMId+LqndmDbODOek1zUEYOA4LxPhgCK3RasMoRvyEgUuvCDmOR8NT8lRY1X8RITJDN6OCVmMfufT69Gw8WYHwqCOLbpS/LeLPrDTCAdGpWsWlFA2FBM5zoQu3eNxgGg9JjKJIqTI4N/p8adAOGB+cWo02DNi50rFe/M5SacvMOUUFNX/vmGNVZOBFm5qwIRMz2RNBHoRH80Vuaacx/e6WMQDWZJKHN+cCnMhJCRqCBhP8kuLpsQjKhCfWhY4CaZQ1+u6BXiCHGrnlOSiVT9NiHb4Ye8gphQsupdE5SMKG656en60KV1GWPN8ziraHQOHw9ItX704OIzlQZVcSqfxWPLethaom/Y8KVOY/oiNQQPdcJ8RXm2VD48pl271GQk+WX2a/PBf6/etwUv1LMn6QIFMIBz4eq0U311LXr5/wNlL8piYQCH9c4+yxCVqA5XQpCh0WLP/aXKlLNqsNS+npo5P9ZtGp/YGzaBYN4qpNqOSZ+ZIY1UYcYYaLXgBKNO6ju4lPCrpnlz2ewWl5+46pgYOVoZYL3kqQ0GxXfm1kLWyfuKYun19ruGUnwoNnDmpY4KTkn/MiBAoFSLHrbyl+dbCYQBgd2fV3MkxvWmj0172PSwEu5PDVzhF7J8q1kJhAk9lv8amdj1PHsobs28smOoO1wVBhepnkYiNfU3su/TECRIkNOZTpXzwkxY5TA+fbWaCSSP3tUqOdNSMWwueEoF34cwMkAsl/xrvQz/CNOIoti1J/V0/enZVYLpedQj7wUmj3FImBU86+bHThykWJN/6DOIY1X4uplvnyBQ1GXbzvRCsXVkGgRoGXg4LpBUJHHjXh45rMRxDVvxl+SVoK2vdMYamt+bwxw3zzaQ9auTAXUXPBOqsZHCrHuXT8TLS3Z0AJca7SzYFswpeK8FH/xOnLT7EHcEUFChGhHAM5yyAZyJ/Xn45cWg4vvhZoabgPn+XnFSYayWuRwbs4FMtNXh8MXFhxx2noXiRMrUT21wduUvi5cIlTNjjV2p5Afx118euLjUYHV+39zqPMm/0JaEAcfhC+qdfUyrByh1JrNY57gdDoRnt9DocSpzFMY/VKVU/VWYCdqrveD3T/OnLshKqZ+QX+POBnwnUgWeJhyaJyQMg+hpTgOTAgxe+YVsaI9q3YKc3YCM6IAVCn3ahOQrIgmGSmViExM3W6eFRup39k9yp34t9eqb7SFzYuj+5ygl/KBkO8yoLEKzYHZKctGdLMxFUmpBjcB+q8Oo/MvlH3ix0fHrUhk/aGoprG569KpCr/hMKjZ2mg2PDfRnyCvWDMcpGWPNuxo6KoxCGjUlK4bsdEUxAWQPyFVsEl5Uezs5sGG7+KaTcxk1tTLmPfJhI6f/4DwDDiGJqlIjFg9pcxCjm7ZfqBOtGgje2OqDQ1uU2+I3MbLMPasG4jxDPKEQu9TXGh+UBT5iRhgetuTNUTIBI43/x2qnlGCngv7hyPPRMMY3XPmRptYkPO33TtkfCw6lSacR1fqDJUPwr2gc5E9Iu10unuIzKVWfBjCGvLbcHgR+mjgZY9elbh9Yi7xvsjw44kyLGRhVKYqDGdxnhF/xfebLv3jtI65ZAKBpKeFaaxPAV2R1Yg7pjNK+sorZuVGMnyU+oF7uc6EwZor2/eTLRzFdPKHEzhNf19Q3qFvy9aFbkJ9mxOiwDf6WVcdF4JyKxarMu2iN957vRihJeAxzBSSZ3PIoa3DjiUZsE/T93Q/xtOWSygRcM/RQJRhB/cf9f97CqaMRdGuwcBDrBZ+8YDoz3z6DN+vItt2kdNmqN/IiyBz0pdAn2geFiFbjN34jm919obHyPaKxwq7O86UIA4emIJlxR3hOY5qBpT1efFw8smkkpaAfFw6e3ZrcvGV3WjNHOO6SE3AW1yTmwvQL3IP8C55roy9vSCrzYDQnNNgmVs7LQQYAYQl5+kCSnob1F3EuoYRvPNWakedThRFV54QzAWZE86i3eY+ogWuHTjHUUS0CQURDEAcyeEM3+wzNszb3v+2Ylh/gbND93UzEizAkaW+y+TvDtqbvyGjhw02unoG2qqgykjrBMAfZyW5Or/vCnBzxHLtEPniJS5PPWtlEu6js5NRA9R25lCd4tTEjB/RMIIhICht1Sb/Bgnf7+3RA/Iw6lmPJaHgax8U5d62GprHuONt+9cfT9BYOMNeB4x7k4pdnD29nFf2kgQU/SqGTUVFMBkc0C6A5XJdDS3RjB3D28hV3Qduw2JoJsbDRoNC2w1Xro0xFAV0wW6Y8lJsUDzlZyMWrtBGgjNCfu6wA80lmc7JoTqlujFDZ5g+6aJA089HCX+yZ3NawcQO82mF948lDa34kAhyXZjev+vUZQn9NNm3a1H/HqlGUUGEFkBwLloc4dc8i01B6JONXlhI2FSXav9BeJvovK06F12brkSNp8hYHYd4yv84gBDhHGjHPxMhGltXYuzvBsSOKyarUhpWj1kUz6qBzFtQcZrEDAS+XVlvIjjbb41gN3/Ny98StNj6Llxnzrf/hCIwf6Rnt7xq2t+3xVs2KMmCsMTKzo7h5zAVQFNYjLhVmlbX8DDw6fKme8mR37DmBV65CjYht4bnu0mCYIkZjBtG02h0Uq0rvpdK4PnJlS1MoJlYKiU1btiT2HtvAX4IqFli7XV7ioydonIuTGA6GUAwpaqXOmkbL9XinJiDHq4MFXVQQM22SQ6TTdmPVtMgnzVAcGZWK5NlTSKJdkh+uVHoHmcgjR3oFFXHcVsXNiHQxna8HMqC+k6Oum7tLyU9/0lX3Z3fmkdIfulGqUwmstv12t02G9aSVzqs1elb09W6FrZE6bdY12HfTFnKfWm+xe6C71xVUUIbs2knQcarabgeacUKeDs86Afqahs0jDPE9VUvmagegZGK/WXJbl9CY8Jr3KyKTLaGcdkRy8PtsiLMT1aG/0wYSnnXoEEvBNjAdW75W83sY2EKrkG7pdcgvGy4kIopuzL4AHPWZL9oSI4KZLTIxf6SYhgaOg0KpSXNYvuAB1HYPkSgnF5+f9uVZSpLyZgDKjVlmKmyHoZNAnMuay3Qs61o1QykV0f/IaNq160YPj8DozbHJyZkxdx49H+8000w/fm/50BhtU7pm7WzGo/fykxdDzYb0F57MKlzAC6vOWKecc79W3TVC6fIha7KGH/n4Ouuc7JplnVtkFP+MQ6/CMWX/oAo5EF2eWPg3fneRtGjLVp47paT12E7WnE3Nf7A4SEAFNW4dFfmqLSYNZFyqM/XvkkCZBAMgAoFNlxqwPwyKg+H5JXT/3ahfaxG7IahaLzjby9Xmb43KgbUQU/V9vw8lYCQomxfrHZmFdmuwvQY5D/GEUEQBtzysWmSl64+/aVO98c06dqUNC4vA6SSj262rNgiDIOhSQlKRRlSI+s14BSN/gWagEEtu7DIlu41HBua+dg8SZNYsz67mo9tpp/ctYZApGZ06Rj5schaxzTE1nESGRqAlcvvaK9EqA6vDAi46GZgdHxUkK21sgcgYmoczz3eHPuTOibCsWETEyXVv2ldzQQJTBl0rVQOUclLGmnY+E5IoMH71GpLBIN9oNX+TN1HT0E2OqnI23J2j86+XYRM0V87uEbXclJfd4mrabnHCz1nOMIv/7pco4NkPsipu5gLef4HjvfOsuX5CyqEdfgfg4KdKzDKKnKFAgNAmMABYgWRHBC0KSrDNDLQP/01V0Mx1BUm/0m58SLbLSt0e85gTbb1RstLR9uGjpOlv2OnVr06iiFXr1YBFXvPFW/yCKzX9/0SghEoSkmSjDlmQPNi1UAOkEoKYXNT0UWpOBWR8hLnz+bJL2uhv2uQI66GWGuie2fzSlVGWNC7Gr+IDDEl06+FHBCiKUqLTpvKhqGQyeDLzqRM8YUlneFr1RmMETtTRETV/opyEewNrW9y+S1UXOrejBIBLVhQEWtgtT7baxivH9/JWLllTdyBC6EDoxVNDH2YOm/V1iZg15hG4NpZYB1LRz+IoQWQNHpA0JGIK/Oxh/EGd2ExqL9QPYhQAuCPuDDPXBUPc2/TBX+yEE6ObDrHnmYFAB274vXeSIKdTGSHy1Wcsxn9XMZgZydjmUw7c2W3q3jeKLoR2/miZb9DNzaZiQXgoQ+8lir6n9MmSNg3vKSplnmEGHS8aIq13Y1uSdN5BmdTbBegMHtWF69c+wT90r28KqRQdM5v3yBqhL2Qn1nQRLLYmv7qhQ89PzSd3wtEC8z9Ivf2FjPkQrewd0WUM2LAO5M5CB0Y7xLG4sc+b4H+rXHrtvbIVnWBfQQqDR/6mNqMtS2Ik3atrwEa2ssX6O3uD2YLHHJHJoIvO75i3lieRWBc+3QYlQCRc9/wIMsHusLCcvGorR5OIZQnyNXya9ghhC+q1HwRNncGRsw+4gpJdMiLqAmqOnIIAeFIUmoNTB/WpZKeOCNC5s880mMBAvfc1gf0LVF5VOZbaAAAAAAAAAAAAAACi3mzx7cn9lOzbIo9elkA3P75qtHYmz6XyjAs+AZJfOT23K5ZqP0+6pcioJvU+nMnVP9IUxsiJ7EYfuBB/xKfdOOeWJggONX8zQwQlziPmxD6lptd/YG2+oFYHKFTdpuRtzj3XF2ksbZ1q+A+TlSMdi6Bb42uU4I9zU3Gd4t7EbxlCnPG9Qq0mB4YBOp0G8SWWfQOv29mBMfWUiJmAIi7JDKu75bRpa+KHUweKZeKJWd9J1ocFwI1/jRgsipMBy9YHCVA4jrB/zB3/itFJuJbv5DUAeKbeTH4L45DjUMQpu6e5+lmMXjooygmCedzLLTCmCzHd0470374L2XHM6RufnPygaNokiLb7F5RvBrynwIO+gVtXGzYtzSuRISB14kOrMeFYcSf79ajqvX6Ow8B7o1Yk3RrR1i3rVCgVxw/dd6yOLf91e2VlLoi8RbVvQ+6FopWyKg3gtzbkPGexK8DCuhM2o2iPf664jYntgs3Sd3D6X/5iZzv4A7CNkG8iSi9D+VgRZpehCkE/TS/USZoomAK0UK8sXEtQboewgxFAftb95s4UA3yikqiDeH+qtmGBndRMQ5KoVQMInFLoM8wxJzSkRoplJrR6VMbw5eMvk7I1iNJK0lqfO8K1IFBP366iFfGIMtfPTu0lEh0heY+cgfij8MK+Ftd3ZdK7yPb/MTk2VelyS008jrz4bl+nWQNR9BLwZ81ckZL+kgYw6EaNxC3QGasIQpq0atiQRkzCDm4rK+6AWKr9ddexW75iJzVTMX6DKInQPAjeQxIJDHekUDC9wtTPdBr/FP22ay9uR1ez8y+s07utt+zYMpGtClGlT1W4NoN1WCfwmVg5txatmeDDYFD07Vp9D1WBC4lARFv/TrzHqkT206qJZEcpBCtVBGlTLWhGHZcn/QflwdKDEBVb6IE2mHJW1ceCJ1+BJufQyE042oWaaQ6v7k1qYUy6WIOQE9UuusriM8LK2z7eXDuUSCvnd7poObSPl/HoaEXXlD/SRau/IZAp73LYVv4EEoQBdbC7EUeNDn9twphiwz3puH1iueom/iJzxbXK5eLeejxMetOFi+0g8f7qmlzeUPDLHtnVBAt3vCBzaetwoP9rbuiGFfzbIGNCWjkHwyPzVhtQ3z+Ci3GW9Siba2DlOELxYCZQeDlFAY2r3uUrUI0YJh8PhHnEHa6zIE7D7SrHDt9neOi0i9SdXYlk4zMh3NUyrcjqmHF21DNdjO4St1K4bWylKWmSE0wf1jPBEZ37/0j0L7FTCwTbO9dL/G47Zr3mLiDcGsjPkN0AcXLs0dPRXvzF+d0GnT/XV7trL/5vd1mVEi+eA446Tm6Hr/DfTkzdxeryav4oxhJMlcGFA0hh4DTxkNbtMJzbvsOG4vmD9kfcjWp4xIOmi892THtuz54+aVzLmWTs4t+i8DWdJrWed2Brq2tCoHq69O8n4MxGTgfi797REPWj7Ls3fSGpaRx/Qrp8VKfY+VOXOELe3+Wqd7/gqZrGhYlZuiXuLrjL5gHppIP+JPWVH+J/J9Dbs9MZlSvT7iXZ4/5ZKcTwga3MBOfcSjIln9nLvBHD+U2mT1S/4BECKosFmVKQ49pUwut83oB9yu0bC7tIgTQriYgwyqSe9w93I48WcbaXzdrgkA5oPWZguMvcMdVWnEO3fVURjqzWVMVpaYMuOjEl3lBlDbE7DP7+IrmLfmTAgL6ga02k9e6Sf9TrY/c7f2xeD3kfXpfd7LOKXbonLb4w5V7gdhMOJ2hZxNTqclVwpMzVfiydksC+iKUvqR4eB31Wy/JlNO5bwTRgl8Q4s7K96v9sjeo97vOnklw35fHGoLu0k9gDJJNXkhBuQBXv5Lod+mr2qy3J9mD5Zwy0svPsTg2LMI8FjaW3P3SlJ4M2u6RY+/Wyv8W9VxxjhtdTNGICHevHd12UtXIFF6OK48+yGMsEdXDqqZxx8yLtMNfKSn4uGJQBbelQZnbfBSIijRwBAH3VSHXZKl8wSvjBvSHeuLZq7+5c5HWbTmXlpzZC8eWY5+b8e6mFc/AvwrOcaUVDNAsWhpJes9D3etJysP9pV7cc4m/MVzp4BDQentlE6psSTU5+EPLh5Kbel2GIVTdX7pKIQdWxXzpDpOmGr4x5qdfNW93/8vj/p+4fIrKZ9Qc603iDWs8avPtB0LvjOmPzE4Ah6+ita5eS2xCZ31BBQvvNixWrBbLtGoxasitpu4uniynYR41tZCVeEalxDQ/8BNAd93rnvtshCe43rcogxrKRfBs5p0acMRtLGc+2bSZhvpRDmJupAn8PZaO/fQeDos5zWTDheEwZW4rdv3MpSQrvpjt5SM8lTUoVn35h+RDhEfSqO+gtgZySemLp4bP+2l39508Snn6qZXxN7CQghANhBOlajlFIMk/1iRXTmduPTdVWVnkAzKeGuqvE1lLwwYL4XjLEnBeG1ga8LQsffXOdVH/UxGNqCzqH0Fhv7iMfyB5XmbVSlzTRLWpUhnJ/mBwddAEyXhgb/+rJ1csAAAAAAAAAABx9Q24hgDwTCE0PfitKbYZVkIHK5Dj/vm/GpPtpT4QYWnzaskgEF9IEWTMAIZIugfNGN7gq6hLPbQlNLczTyMaRoSc97wumHdU/rbFkW90euLbQgD/aTB2YVJsCKqYOTj/0WrIb5iBHjmOWecT34W7t9PlnZwORR2ljY9TbyHTv2CFf5c/AS1xSGkhOFF0UIuvwLIWjKeEwBaUQmqfOPzht+U2G40K52Nn/yfvuj8wHZ2R48QxRL9Kpy90ASQ+Ea/24zNAGA9G1pk/J9JtNbenb0+8uBoAVo+J1kzpiCtAXByWFO/3Eo7xwETZ70HDuBQukzwAutJw9bphrFYx+zjTpyrGkvZcJeotu729zi0vTd8hHaZtyVsAN60WtWnOwCPlsKBuS4kfy9vHOXR97s21N09sDhtkyaZRaEu89IdxmMf6FpGNhsgRnkn0CEfk/q2zqPzrRw1j2v/OELt2bLR0egB5WtjmkO06GxDIbMUzEfSkJNyWQuecmJ6bt8tdC4ZCYGDGkvkEOXKK2P32A6Bzj4YNPazskE6N3bRtZjLKXyDd0YyTjX74JE0piPjkObrMAnu4vVTf91iCjrnMvhGxTDCPrDz2dpskTKIcJuVOZgOxqWLb1chPlupqV7CSOCwF708EacNHoVJCJ2isi0zcAOPS4bDYf0sy8T/0LmM7fsUGoha6rIeFywo3QTYSyg3QeN1In2tggnT65aom8L/OLE3QWcjqxEGAaUNtS2b/6EyLzmO+XiDYx7ydNpdm4R+aBTiz3JtSUBqeyXmz5YNLNiQoxKWhzdf9zIe8DaacKVA3/HPdHvQ9elklVM7ZqOsOAQRhalS0vxDAftwBJHvMBzH9sjDczvKxMWtLUEwF/FiXI82T64oRIXgG6VvDanA3dnr0g+Git4cwersE1KBmr5ZRO7+BfPqAl+z8RN7agj4BInYNeCYDz4U1b6x1cAEDfcgPPpHaRL+rwq0Xd8LR67mBMVFMtGulNfc1IMfqB1l1Lj6bm0zD9j3aqbJIWyk88eBiP0KI7Ms5rFylZLne3ohVk8Pt1hrafeZo4zPmdDXOftChkz0Cx8q+1wMXA21OHO5N+Qi7wFGCpnG3qflXSuYJmnOYwXZssrj3uZA+MXPgxuD2OhwdpRUP5MTXruVSKUGHjQs1y6axvSdfMc+r4+I3wWMyNsenpXT3u4gICKaG5rgInrSYCZ4W3gMQj8ZA9J1MaXgY11fUEeYmuq+FSEbmNvtHdXIWMplbqrBmq343/NiDk24E2+68B2RUlSOrhPcZz48QKM6LBsKWXmhbRnR/GQgoPQTsjhfKC4Ox26UlSvdObKs3T7iJFBVjvhCaMmILGz1gmca7GkyEP8chJDWR3V2Enlp8GfQA0eV6tn27K3vCc1DwP8wpLhX/m4mWn/9m+gXifx9oh8nxg28FanhM8qiHeD5awDOSxJqlwBZdjPdMwjZjZYXklpVw88oeQQnSyAYChTdQ7WTPmL1kf6cyAUnrTGKFmxgCD5z/3fe9i6NhZCrbktuezrI7DwQVy2G0BLelmNMpQk+Eh0Klms+yy8ExBnJQZ+bZGlLViiDgey1esctb27PoUPz7e2Ex3qS8KjgQyXdX88jsZ8Ln4IK6P6nmmlk67OOWgdbAa87X0fRrhGiyU2UQbDE/dIFfJKq125IhLA/hacXk2y6lU50FvmWySu8KqOJTYREhudbZpAR96+//EhKI8TU2sK5hBCcmiOh6OL41HJKWVDJl3DzORD8AAABrqNWp9D5Ie4SP8akaYsFnTYX6SbU1OCLSi1lK4+Pla/vgmjNEc8lOL2qit107R/lIKRdCGl0T4ohtLsWn4CXQBadhbeMXQyCRYTyj5xfULclQDsvJ8eYy9qunfu7Ij+UMw3SYyEjtZItrp3o3wkadSm/OPIvAkpGWnIU5GuZtFlIJSzVx22aksxXsPDhVhoThYW4wOuglMlRbY7EMJUgT8MucEM9CqO7naPHuW5ZSGvTLSnZO9ZP/S0zrvs1ka8jGz59iJe3eAyJc+0oeqFE8Gx30j4dQV27MqsRy8lKBnYscGxAf02LqbLqbedbU5cq2Sh9VMCy/sKn490t+uhfsUo1nfIzqIJcZw8MgUQeeIH+gAyam/yHG1RPOTBBx+3lN6WxLFNiuvkyg+0gSe323n607dj/ENlkBojYCVq15cTmpGMZ0Hqehe5lLg0vXZIpoNVTGEiX+CRCRlXkxYVvCRBQ8JiBB+vMnxHTxEpMbf0hRlcUOU4dN3J4Tboiqs9O7v1zpR5QEa/APP+Zc68iF2SaDUGKMmBvMH3T0Ax/SX9u/GNcpjOldzMDhHWF0IREQWOAdQLjHiE+qHGWbVkY87IKmpcD+9RpBNr5ZdC5N5MdsMB81m6GHkpUbnSVJkP6VR7wTSjznZ8jI+GXnoFk/X4vQta2w0ixVB6OlOT9KUgQXMtFKPyZSwBERRb1yup/f54tsM01Eulomz/FwAQex77or3oWpCAPiLPEMBW+xOLJfAqoHdEW+pzrYhkOJCcNzjrQxh8md5MmSrTbjKvdSDaAycAAAAAAAAAAAAAAAkQr6vPEAS05aF25Uejf9oDOj9xxqSb/vi0WIQqDaQU/zXkNQwba2LOLzZK3XafTlU4QEy97mAyK4ZWw/abjU+cyPevoIgXohb8nqacq1sFr/e8Zpj/qn10ET0Ift63C1zsp/M9DXfaCwBMgQYEUEYIezw/OzwFpuudgtwLFAa4PVSZosmokCip5m5XB3+G4FDBiKdO4I11uganTyhu5HMO481fyCQofbtm6EsIsFd45pKLPW1PozZVWCQ/i7vQFbk3fnJZH8qrMrnXRsbS+R7siNiaMQAOpsAAAAAAAAAAAA=" alt="Opções: CNH, Serviços para CNH, Cadastro Positivo e Credencial de Estacionamento" draggable="false">
+                    <button class="condutor-option-hotspot cnh-entry" type="button" onclick="navigateTo('cnh')" aria-label="Abrir CNH"></button>
+                    <button class="condutor-option-hotspot" style="left:51%;top:1.5%;width:46.5%;height:43.5%;" type="button" onclick="openNoInternetModal()" aria-label="Serviços para CNH: indisponível sem internet"></button>
+                    <button class="condutor-option-hotspot" style="left:2.5%;top:51%;width:46.5%;height:44%;" type="button" onclick="openNoInternetModal()" aria-label="Cadastro positivo: indisponível sem internet"></button>
+                    <button class="condutor-option-hotspot" style="left:51%;top:51%;width:46.5%;height:44%;" type="button" onclick="openNoInternetModal()" aria-label="Credencial de estacionamento: indisponível sem internet"></button>
+                </div>
+            </section>
+
+            <!-- TELA 3: HABILITAÇÃO COM CARROSSEL DE 4 PÁGINAS -->
+            <section id="screen-cnh" class="screen" aria-hidden="true" aria-label="Carteira Nacional de Habilitação Digital">
+                <p class="vio-helper">
+                    Verifique autenticidade do QR Code com o app <strong><u>Vio</u></strong>
+                </p>
+
+                <div class="carousel-viewport" id="cnh-carousel">
+                    <div class="carousel-track" id="carousel-track">
+                        <div class="carousel-slide" onclick="handleSlideTap(0)">
+                            <img id="cnh-slide-img-0" src="cnh-frente.png" alt="CNH Frente - LUCAS SOARES BATALHA" class="cnh-slide-img">
+                            <div id="cnh-slide-fb-0" class="cnh-slide-fallback">
+                                <strong>Página 1 — Frente</strong>
+                                <span>Salve a imagem como <strong>cnh-frente.png</strong> na pasta do app</span>
+                            </div>
+                        </div>
+
+                        <div class="carousel-slide" onclick="handleSlideTap(1)">
+                            <img id="cnh-slide-img-1" src="cnh-verso.png" alt="CNH Categorias e Observações" class="cnh-slide-img">
+                            <div id="cnh-slide-fb-1" class="cnh-slide-fallback">
+                                <strong>Página 2 — Categorias e Observações</strong>
+                                <span>Salve a imagem como <strong>cnh-verso.png</strong> na pasta do app</span>
+                            </div>
+                        </div>
+
+                        <div class="carousel-slide" onclick="handleSlideTap(2)">
+                            <img id="cnh-slide-img-2" src="cnh-mrz.png" alt="CNH Zona MRZ - LUCAS SOARES BATALHA" class="cnh-slide-img">
+                            <div id="cnh-slide-fb-2" class="cnh-slide-fallback">
+                                <strong>Página 3 — Leitura Ótica / Legenda</strong>
+                                <span>Salve a imagem como <strong>cnh-mrz.png</strong> na pasta do app</span>
+                            </div>
+                        </div>
+
+                        <div class="carousel-slide" onclick="handleSlideTap(3)">
+                            <div id="qrcode-box-3" class="qrcode-frame-box">
+                                <img id="cnh-slide-img-3" src="cnh-qrcode.png" alt="QR Code de Validação da CNH" class="cnh-slide-img is-qrcode">
+                            </div>
+                            <div id="cnh-slide-fb-3" class="cnh-slide-fallback">
+                                <strong>Página 4 — QR Code</strong>
+                                <span>Salve a imagem como <strong>cnh-qrcode.png</strong> na pasta do app</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="carousel-indicators" id="carousel-indicators" role="tablist" aria-label="Páginas do documento">
+                    <button class="indicator-dot active" onclick="goToSlide(0)" aria-label="Página 1"></button>
+                    <button class="indicator-dot" onclick="goToSlide(1)" aria-label="Página 2"></button>
+                    <button class="indicator-dot" onclick="goToSlide(2)" aria-label="Página 3"></button>
+                    <button class="indicator-dot" onclick="goToSlide(3)" aria-label="Página 4"></button>
+                </div>
+
+                <div class="action-button-list">
+                    <button class="action-btn" onclick="openNoInternetModal()" aria-label="Ver Histórico de emissões da CNH">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4.5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-3 6.5c0-1.4 1.5-2 3-2s3 .6 3 2v.5h-6v-.5zM13 10h6v1.5h-6V10zm0 3h5v1.5h-5V13z"/></svg>
+                        Histórico de emissões da CNH
+                    </button>
+                    <button class="action-btn" onclick="openNoInternetModal()" aria-label="Exportar documento CNH">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 8v2H9v2h4v2l3.5-3L13 10z"/></svg>
+                        Exportar
+                    </button>
+                    <button class="action-btn danger" onclick="toggleCarouselVisibility()" aria-label="Remover ou restaurar documento na tela">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg>
+                        <span id="btn-remover-label">Remover</span>
+                    </button>
+                    <button class="action-btn" onclick="copyQrCode()" aria-label="Copiar texto do QR Code de validação">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4a2 2 0 0 0-2 2v12h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+                        Copiar QR Code
+                    </button>
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+    <script>
+        const CNH_SLIDES = [
+            { file: 'cnh-frente.png', label: 'Página 1 — Frente', isQr: false },
+            { file: 'cnh-verso.png', label: 'Página 2 — Categorias e Observações', isQr: false },
+            { file: 'cnh-mrz.png', label: 'Página 3 — Leitura Ótica / Legenda', isQr: false },
+            { file: 'cnh-qrcode.png', label: 'Página 4 — QR Code', isQr: true }
+        ];
+
+        const userData = {
+            nome: "LUCAS SOARES BATALHA",
+            cpf: "135.285.367-13",
+            sexo: "MASCULINO",
+            categoria: "AB",
+            uf: "RJ",
+            validade: "28/05/2034",
+            emissao: "04/06/2024",
+            seguranca: "07407436904",
+            qrCodeText: "SERPRO-CNH-DIGITAL-LUCAS-SOARES-BATALHA-BR"
+        };
+
+        let currentScreen = 'dashboard';
+        let currentSlide = 0;
+        let isPrivate = true;
+        let isAnimating = false;
+        let isPreparingScreen = false;
+        let carouselImagesReady = null;
+        let carouselHidden = false;
+        let toastTimeout = null;
+        let suppressSlideClickUntil = 0;
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2200);
+        }
+
+        function openNoInternetModal() {
+            document.getElementById('noInternetModal').classList.add('active');
+        }
+
+        function closeNoInternetModal() {
+            document.getElementById('noInternetModal').classList.remove('active');
+        }
+
+        function handleNoInternetBackdropClick(event) {
+            if (event.target.id === 'noInternetModal') {
+                closeNoInternetModal();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCarouselImages();
+            updateDisplayValues();
+            updateHeader();
+            setupSwipeListeners();
+
+            // Barreiras leves contra impressão/cópia acidental no protótipo web.
+            document.addEventListener('contextmenu', event => event.preventDefault());
+            document.addEventListener('dragstart', event => {
+                if (event.target && event.target.tagName === 'IMG') event.preventDefault();
+            });
+            document.addEventListener('keydown', event => {
+                const key = (event.key || '').toLowerCase();
+                if ((event.ctrlKey || event.metaKey) && ['p', 's'].includes(key)) {
+                    event.preventDefault();
+                    showToast('Esta ação está desativada neste protótipo');
+                }
+            });
+
+            // Inicializa com apenas o painel demonstrativo visível.
+            document.querySelectorAll('#main-content .screen').forEach(screen => {
+                screen.classList.remove('screen-fade-in');
+                screen.classList.toggle('active', screen.id === 'screen-dashboard');
+                screen.setAttribute('aria-hidden', screen.id === 'screen-dashboard' ? 'false' : 'true');
+            });
+        });
+
+        function closeNotification() {
+            document.getElementById('notificationModal').style.display = 'none';
+        }
+
+        window.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            if (document.getElementById('zoomModal').classList.contains('active')) closeZoomModal();
+            if (document.getElementById('noInternetModal').classList.contains('active')) closeNoInternetModal();
+            if (document.getElementById('notificationModal').style.display !== 'none') closeNotification();
+        });
+
+        function initCarouselImages() {
+            const imagePromises = CNH_SLIDES.map((slide, index) => new Promise(resolve => {
+                const img = document.getElementById(`cnh-slide-img-${index}`);
+                const fb = document.getElementById(`cnh-slide-fb-${index}`);
+                const qrBox = document.getElementById(`qrcode-box-${index}`);
+                let settled = false;
+                const timeoutId = window.setTimeout(() => finish(false), 8000);
+                const finish = loaded => {
+                    if (settled) return;
+                    settled = true;
+                    window.clearTimeout(timeoutId);
+                    if (!img || !fb) {
+                        resolve();
+                        return;
+                    }
+                    if (loaded && !carouselHidden) {
+                        img.classList.add('loaded');
+                        fb.style.display = 'none';
+                        if (qrBox) qrBox.classList.add('has-frame');
+                    } else if (!loaded) {
+                        img.classList.remove('loaded');
+                        fb.style.display = 'flex';
+                        if (qrBox) qrBox.classList.remove('has-frame');
+                    }
+                    resolve();
+                };
+                img.addEventListener('load', () => finish(true), { once: true });
+                img.addEventListener('error', () => finish(false), { once: true });
+                img.src = slide.file;
+                if (img.complete) finish(img.naturalWidth > 0);
+            }));
+            carouselImagesReady = Promise.all(imagePromises).then(() => new Promise(resolve => {
+                // Aguarda dois frames para o navegador concluir dimensões e layout antes de mostrar a aba.
+                requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }));
+            return carouselImagesReady;
+        }
+
+        function waitForCarouselImages() {
+            if (!carouselImagesReady) return initCarouselImages();
+            return carouselImagesReady;
+        }
+
+        function goToSlide(index) {
+            const total = CNH_SLIDES.length;
+            currentSlide = ((index % total) + total) % total;
+            const track = document.getElementById('carousel-track');
+            track.style.transform = `translateX(-${currentSlide * 100}%)`;
+
+            const dots = document.querySelectorAll('#carousel-indicators .indicator-dot');
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === currentSlide);
+                dot.setAttribute('aria-selected', idx === currentSlide ? 'true' : 'false');
+            });
+        }
+
+        function handleSlideTap(index) {
+            // Navegadores podem disparar um click sintético depois do gesto de arrastar.
+            if (Date.now() < suppressSlideClickUntil) return;
+            goToSlide(index);
+            if (carouselHidden) return;
+            const img = document.getElementById(`cnh-slide-img-${index}`);
+            if (img && img.complete && img.naturalWidth > 0) {
+                openZoomModal(img.src, Boolean(CNH_SLIDES[index].isQr));
+            } else {
+                showToast(`Salve a imagem como "${CNH_SLIDES[index].file}" na pasta do app`);
+            }
+        }
+
+        function toggleCarouselVisibility() {
+            carouselHidden = !carouselHidden;
+            const label = document.getElementById('btn-remover-label');
+
+            CNH_SLIDES.forEach((_, idx) => {
+                const img = document.getElementById(`cnh-slide-img-${idx}`);
+                const fb = document.getElementById(`cnh-slide-fb-${idx}`);
+                const qrBox = document.getElementById(`qrcode-box-${idx}`);
+                if (carouselHidden) {
+                    img.classList.remove('loaded');
+                    fb.style.display = 'flex';
+                    if (qrBox) qrBox.classList.remove('has-frame');
+                } else {
+                    if (img.complete && img.naturalWidth > 0) {
+                        img.classList.add('loaded');
+                        fb.style.display = 'none';
+                        if (qrBox) qrBox.classList.add('has-frame');
+                    }
+                }
+            });
+
+            label.textContent = carouselHidden ? 'Restaurar' : 'Remover';
+            showToast(carouselHidden ? 'Documento ocultado da tela' : 'Documento restaurado');
+        }
+
+        function setupSwipeListeners() {
+            const viewport = document.getElementById('cnh-carousel');
+            if (!viewport || viewport.dataset.swipeReady === 'true') return;
+            viewport.dataset.swipeReady = 'true';
+
+            let startX = 0;
+            let startY = 0;
+            viewport.addEventListener('touchstart', (event) => {
+                if (!event.changedTouches.length) return;
+                startX = event.changedTouches[0].clientX;
+                startY = event.changedTouches[0].clientY;
+            }, { passive: true });
+
+            viewport.addEventListener('touchend', (event) => {
+                if (!event.changedTouches.length) return;
+                const deltaX = event.changedTouches[0].clientX - startX;
+                const deltaY = event.changedTouches[0].clientY - startY;
+                // Arrastar para a esquerda mostra o próximo cartão, que vem da direita.
+                if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+                suppressSlideClickUntil = Date.now() + 500;
+                if (deltaX < 0) goToSlide(currentSlide + 1);
+                else goToSlide(currentSlide - 1);
+            }, { passive: true });
+        }
+
+        let zoomRequestId = 0;
+
+        async function openZoomModal(src, isQr = false) {
+            const requestId = ++zoomRequestId;
+            const zoomImg = document.getElementById('zoom-img');
+            const modal = document.getElementById('zoomModal');
+
+            modal.classList.remove('active');
+            zoomImg.style.visibility = 'hidden';
+            zoomImg.classList.toggle('is-qrcode', isQr);
+            zoomImg.removeAttribute('src');
+            zoomImg.src = src;
+
+            try {
+                if (typeof zoomImg.decode === 'function') {
+                    await zoomImg.decode();
+                } else if (!zoomImg.complete || zoomImg.naturalWidth === 0) {
+                    await new Promise((resolve, reject) => {
+                        zoomImg.onload = resolve;
+                        zoomImg.onerror = reject;
+                    });
+                }
+                if (!zoomImg.naturalWidth) throw new Error('Imagem indisponível');
+            } catch (error) {
+                if (requestId !== zoomRequestId) return;
+                zoomImg.removeAttribute('src');
+                zoomImg.style.visibility = 'hidden';
+                showToast('Não foi possível abrir esta imagem. Verifique o arquivo.');
+                return;
+            }
+
+            if (requestId !== zoomRequestId) return;
+            // O modal só aparece depois que o navegador conhece as dimensões naturais.
+            zoomImg.style.width = 'auto';
+            zoomImg.style.height = 'auto';
+            zoomImg.style.visibility = 'visible';
+            modal.classList.add('active');
+        }
+
+        function closeZoomModal() {
+            zoomRequestId++;
+            document.getElementById('zoomModal').classList.remove('active');
+            document.getElementById('zoom-img').style.visibility = 'hidden';
+        }
+
+        async function copyQrCode() {
+            const textToCopy = userData.qrCodeText;
+            let copied = false;
+
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(textToCopy);
+                    copied = true;
+                } catch (error) {
+                    // Em arquivo local, alguns navegadores bloqueiam a Clipboard API.
+                }
+            }
+
+            if (!copied) {
+                const temporaryInput = document.createElement('textarea');
+                temporaryInput.value = textToCopy;
+                temporaryInput.setAttribute('readonly', '');
+                temporaryInput.style.position = 'fixed';
+                temporaryInput.style.opacity = '0';
+                document.body.appendChild(temporaryInput);
+                temporaryInput.select();
+                try {
+                    copied = document.execCommand('copy');
+                } catch (error) {
+                    copied = false;
+                }
+                temporaryInput.remove();
+            }
+
+            showToast(copied
+                ? 'Texto demonstrativo do QR Code copiado'
+                : 'Não foi possível copiar neste navegador');
+        }
+
+        function getRealDateTimeString() {
+            const now = new Date();
+            const day = String(now.getDate()).padStart(2, '0');
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const year = now.getFullYear();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            return `${day}/${month}/${year} - ${hours}:${minutes}:${seconds}`;
+        }
+
+        function resetCnhTab() {
+            currentSlide = 0;
+            const track = document.getElementById('carousel-track');
+            if (track) {
+                track.style.transition = 'none';
+                track.style.transform = 'translate3d(0,0,0)';
+                track.getBoundingClientRect();
+                track.style.transition = '';
+            }
+            document.querySelectorAll('#carousel-indicators .indicator-dot').forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === 0);
+                dot.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+            });
+        }
+
+        function runScreenTransition(fromId, toId, direction = 'forward') {
+            if (fromId === toId) return;
+            const target = document.getElementById(`screen-${toId}`);
+            const main = document.getElementById('main-content');
+            if (!target) return;
+
+            isAnimating = true;
+            document.querySelectorAll('#main-content .screen').forEach(screen => {
+                screen.classList.remove('active', 'screen-fade-in');
+                screen.setAttribute('aria-hidden', 'true');
+            });
+
+            if (main) main.scrollTop = 0;
+            window.scrollTo(0, 0);
+
+            currentScreen = toId;
+            target.setAttribute('aria-hidden', 'false');
+            target.classList.add('active', 'screen-fade-in');
+            updateHeader();
+
+            let finished = false;
+            let fallbackTimer;
+            const finish = event => {
+                if (event && (event.target !== target || event.animationName === '')) return;
+                if (finished) return;
+                finished = true;
+                window.clearTimeout(fallbackTimer);
+                target.removeEventListener('animationend', finish);
+                target.classList.remove('screen-fade-in');
+                isAnimating = false;
+            };
+            target.addEventListener('animationend', finish);
+            fallbackTimer = window.setTimeout(() => finish(), 260);
+        }
+
+        async function navigateTo(targetScreenId) {
+            if (isAnimating || isPreparingScreen || targetScreenId === currentScreen) return;
+            const origin = currentScreen;
+            isPreparingScreen = true;
+            try {
+                if (targetScreenId === 'cnh') {
+                    // Não revela a aba até todas as imagens terem carregado ou exibido seus fallbacks.
+                    await waitForCarouselImages();
+                    resetCnhTab();
+                }
+                if (currentScreen !== origin) return;
+                runScreenTransition(origin, targetScreenId);
+            } finally {
+                isPreparingScreen = false;
+            }
+        }
+
+        function navigateBack() {
+            if (isAnimating || isPreparingScreen) return;
+            let prevScreenId = 'dashboard';
+            if (currentScreen === 'cnh') {
+                prevScreenId = 'condutor';
+                resetCnhTab();
+            } else if (currentScreen === 'condutor') {
+                prevScreenId = 'dashboard';
+            } else {
+                return;
+            }
+            runScreenTransition(currentScreen, prevScreenId, 'backward');
+        }
+
+        function updateHeader() {
+            const btnBack = document.getElementById('btn-back');
+            const btnMenu = document.getElementById('btn-menu');
+            const headerRight = document.getElementById('header-right');
+            const title = document.getElementById('header-title');
+            const subtitle = document.getElementById('header-subtitle');
+
+            const primeiroNome = (userData.nome.trim().split(/\s+/)[0]) || 'LUCAS';
+
+            if (currentScreen === 'dashboard') {
+                btnBack.style.display = 'none';
+                btnMenu.style.display = 'flex';
+                headerRight.style.display = 'flex';
+                title.textContent = primeiroNome.toUpperCase();
+                subtitle.style.display = 'none';
+            } else if (currentScreen === 'condutor') {
+                btnBack.style.display = 'flex';
+                btnMenu.style.display = 'none';
+                headerRight.style.display = 'none';
+                title.textContent = 'CONDUTOR';
+                subtitle.style.display = 'none';
+            } else if (currentScreen === 'cnh') {
+                btnBack.style.display = 'flex';
+                btnMenu.style.display = 'none';
+                headerRight.style.display = 'none';
+                title.textContent = 'HABILITAÇÃO';
+                subtitle.textContent = 'Atualizado em: ' + getRealDateTimeString();
+                subtitle.style.display = 'block';
+            }
+        }
+
+        function togglePrivacy() {
+            isPrivate = !isPrivate;
+            updateDisplayValues();
+        }
+
+        function formatMaskedCpf(cpf) {
+            const digits = (cpf || '').replace(/\D/g, '');
+            if (digits.length === 11) {
+                return `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**`;
+            }
+            return '***.***.***-**';
+        }
+
+        function updateDisplayValues() {
+            const nomeComMascara = userData.nome
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .map(p => p[0] + '*'.repeat(Math.max(1, p.length - 1)))
+                .join(' ');
+
+            document.getElementById('disp-nome').textContent = isPrivate ? nomeComMascara : userData.nome;
+            document.getElementById('disp-cpf').textContent = isPrivate ? formatMaskedCpf(userData.cpf) : userData.cpf;
+            document.getElementById('disp-sexo').textContent = userData.sexo;
+            document.getElementById('disp-cat').textContent = userData.categoria;
+            document.getElementById('disp-uf').textContent = userData.uf;
+            document.getElementById('disp-val').textContent = userData.validade;
+            document.getElementById('disp-emissao').textContent = userData.emissao;
+            document.getElementById('disp-sec').textContent = isPrivate ? '***********' : userData.seguranca;
+
+            const inicial = (userData.nome.trim()[0] || 'L').toUpperCase();
+            const primeiroNome = userData.nome.trim().split(/\s+/)[0] || 'Lucas';
+            const avatarBtn = document.getElementById('avatar-btn');
+            avatarBtn.textContent = inicial;
+            avatarBtn.setAttribute('aria-label', `Perfil de ${primeiroNome}`);
+        }
+    </script>
+</body>
+</html>
