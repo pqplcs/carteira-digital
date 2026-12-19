@@ -903,6 +903,7 @@
         }
 
     </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -1114,24 +1115,29 @@
     </div>
 
     <script>
-        const CNH_SLIDES = [
-            { file: 'cnh-frente.png', label: 'Página 1 — Frente', isQr: false },
-            { file: 'cnh-verso.png', label: 'Página 2 — Categorias e Observações', isQr: false },
-            { file: 'cnh-mrz.png', label: 'Página 3 — Leitura Ótica / Legenda', isQr: false },
-            { file: 'cnh-qrcode.png', label: 'Página 4 — QR Code', isQr: true }
-        ];
+    const supabaseClient = window.supabase.createClient(
+        'https://rfefihklqwatbxczlung.supabase.co',
+        'sb_publishable_OjTvuib1YLIroDKg9Fy9zQ_STMEAFLp'
+    );
 
-        const userData = {
-            nome: "LUCAS SOARES BATALHA",
-            cpf: "135.285.367-13",
-            sexo: "MASCULINO",
-            categoria: "AB",
-            uf: "RJ",
-            validade: "28/05/2034",
-            emissao: "04/06/2024",
-            seguranca: "07407436904",
-            qrCodeText: "SERPRO-CNH-DIGITAL-LUCAS-SOARES-BATALHA-BR"
-        };
+    const CNH_SLIDES = [
+        { file: 'cnh-frente.png', label: 'Página 1 — Frente', isQr: false },
+        { file: 'cnh-verso.png', label: 'Página 2 — Categorias e Observações', isQr: false },
+        { file: 'cnh-mrz.png', label: 'Página 3 — Leitura Ótica / Legenda', isQr: false },
+        { file: 'cnh-qrcode.png', label: 'Página 4 — QR Code', isQr: true }
+    ];
+
+    const userData = {
+        nome: "",
+        cpf: "",
+        sexo: "",
+        categoria: "",
+        uf: "",
+        validade: "",
+        emissao: "",
+        seguranca: "",
+        qrCodeText: ""
+    };
 
         let currentScreen = 'dashboard';
         let currentSlide = 0;
